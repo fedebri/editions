@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derver — Collectible cards</title>
+<link rel="stylesheet" href="{{ 'cards.css' | asset_url }}">
+{% unless settings.connected_collection %}<script src="{{ 'cards.js' | asset_url }}" defer></script>{% endunless %}
+{{ content_for_header }}
+</head>
+<body>
+{{ content_for_layout }}
+{% if settings.connected_collection %}{% render 'collection-home' %}{% else %}
+<header><div class="brand"><img src="{{ 'derver-d-white.svg' | asset_url }}" width="61" height="21" alt="">Derver</div><button id="collection" hidden>My collection</button></header>
+<main>
+<figure aria-label="Derver collectible, Blue Study, edition 01"><span>Derver</span><strong>Blue<br>Study</strong><figcaption>Edition 01</figcaption></figure>
+<section aria-live="polite">
+<h1 tabindex="-1">Claim your card</h1>
+<p id="detail">Add Blue Study to your collection and request the printed edition.</p>
+<form id="address" hidden>
+<label>Recipient<input name="recipient" required value="Alex Example"></label>
+<label>Street address<input name="street" required value="12 Example Street"></label>
+<label>City and postal code<input name="city" required value="75001 Paris"></label>
+<label>Country<input name="country" required value="France"></label>
+</form>
+<button id="action" class="primary">Continue with demo account</button>
+<button id="edit" hidden>Edit address</button>
+</section>
+</main>
+<footer>Local demo · Simulated sign-in and mailing</footer>
+{% endif %}
+</body></html>

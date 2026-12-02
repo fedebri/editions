@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Derver collection",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "connected_collection",
+        "label": "Use the connected collection",
+        "default": false
+      },
+      {
+        "type": "url",
+        "id": "collection_url",
+        "label": "My collection page URL"
+      }
+    ]
+  }
+]

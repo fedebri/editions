@@ -1,0 +1,13 @@
+<header><div class="brand"><img src="{{ 'derver-d-white.svg' | asset_url }}" width="61" height="21" alt="">Derver</div></header>
+<main>
+  <figure aria-label="Blue Study collectible"><span>Derver</span><strong>Blue<br>Study</strong><figcaption>Edition 01</figcaption></figure>
+  <section>
+    <h1>My collection</h1>
+    <p>Scan the QR on your garment to collect your card.</p>
+    {% if settings.collection_url != blank %}
+      <a href="{{ settings.collection_url | escape }}">Open my collection</a>
+    {% else %}
+      <a href="{{ routes.account_url | escape }}">Open your account and select My collection</a>
+    {% endif %}
+  </section>
+</main>
