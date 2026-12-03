@@ -38,10 +38,9 @@ engine.registerTag("form", {
     stream.start();
   },
   *render(context, emitter) {
-    const action = { product: "/cart/add", contact: "/contact", storefront_password: "/password" }[this.kind];
-    const data = context.getSync(["formFixtures", this.kind]) ?? {};
+    const action = { product: "/cart/add", storefront_password: "/password" }[this.kind];
     emitter.write('<form method="post" action="' + action + '">');
-    context.push({ form: data });
+    context.push({ form: {} });
     yield this.liquid.renderer.renderTemplates(this.contents, context, emitter);
     context.pop();
     emitter.write("</form>");
@@ -220,12 +219,8 @@ test("An empty store offers contact and account links and previews four empty pr
   });
   await page.getByRole("link", { name: "Contact" }).click();
   assert.equal(await page.getByRole("heading", { name: "Contact" }).count(), 1);
-  assert.equal(await page.getByLabel("Email").getAttribute("name"), "contact[email]");
-  assert.equal(await page.getByLabel("Message").getAttribute("name"), "contact[body]");
-  assert.equal(await page.locator("form").evaluate(form => form.checkValidity()), false);
-  await page.getByLabel("Email").fill("buyer@example.test");
-  await page.getByLabel("Message").fill("A question about Editions.");
-  assert.equal(await page.locator("form").evaluate(form => form.checkValidity()), true);
+  assert.equal(await page.getByRole("link", { name: "info@derver.studio" }).getAttribute("href"), "mailto:info@derver.studio");
+  assert.equal(await page.locator("form").count(), 0);
 });
 
 test("The guide points to Shopify accounts when a collection page URL is absent", async t => {
@@ -234,15 +229,15 @@ test("The guide points to Shopify accounts when a collection page URL is absent"
   assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account");
 });
 
-test("A published contact page displays its content and the Shopify form confirmation", async t => {
+test("Both published contact templates display the Editions invitation and email link", async t => {
   const page = await fixturePage(t);
-  await show(page, "/pages/contact", "page", {
-    page: { handle: "contact", title: "Contact", url: "/pages/contact", content: "<p>Questions about Editions?</p>" },
-    formFixtures: { contact: { "posted_successfully?": true } },
-  });
-  assert.ok(await page.getByText("Questions about Editions?").isVisible());
-  assert.match(await page.getByRole("status").innerText(), /Thanks for reaching out/);
-  assert.equal(await page.getByRole("button", { name: "Send message" }).count(), 0);
+  for (const [handle, template] of [["contact", "page"], ["contact-editions", "page.contact"]]) {
+    const url = "/pages/" + handle;
+    await show(page, url, template, { page: { handle, title: "Contact", url } });
+    assert.ok(await page.getByText("Interested in bringing Editions to your Shopify store?", { exact: false }).isVisible());
+    assert.equal(await page.getByRole("link", { name: "info@derver.studio" }).getAttribute("href"), "mailto:info@derver.studio");
+    assert.equal(await page.locator("form").count(), 0);
+  }
 });
 
 test("Product options update price and media and submit the selected variant to Shopify’s cart route", async t => {
