@@ -1,1 +1,43 @@
-{% comment %}Derver demo layout{% endcomment %}
+<section class="shell page-spacing">
+  <h1>Cart</h1>
+  {% if cart.empty? %}
+    <p>Your cart is empty.</p>
+    <a class="button" href="{{ routes.root_url }}">Browse editions</a>
+  {% else %}
+    <form class="cart-form" action="{{ routes.cart_url }}" method="post">
+      <ul class="cart-items" role="list">
+        {% for item in cart.items %}
+          <li class="cart-item">
+            <a class="cart-item__media" href="{{ item.url | escape }}" tabindex="-1" aria-hidden="true">
+              {% if item.image %}
+                {{ item.image | image_url: width: 220 | image_tag: alt: '', loading: 'lazy' }}
+              {% endif %}
+            </a>
+            <div class="cart-item__info">
+              <a href="{{ item.url | escape }}">{{ item.product.title | escape }}</a>
+              {% unless item.product.has_only_default_variant %}
+                <p class="muted">{{ item.variant.title | escape }}</p>
+              {% endunless %}
+              <p>{{ item.final_line_price | money }}</p>
+            </div>
+            <div class="cart-item__controls">
+              <label for="Quantity-{{ forloop.index }}">Quantity <span class="visually-hidden">for {{ item.title | escape }}</span></label>
+              <input id="Quantity-{{ forloop.index }}" class="quantity" name="updates[]" type="number" min="0" value="{{ item.quantity }}" required>
+              <a href="{{ item.url_to_remove | escape }}"{% if item.title != blank %} aria-label="Remove {{ item.title | escape }}"{% endif %}>Remove</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <div class="cart-summary">
+        {% for discount in cart.cart_level_discount_applications %}
+          <p>{{ discount.title | escape }} <span>−{{ discount.total_allocated_amount | money }}</span></p>
+        {% endfor %}
+        <p class="cart-summary__total">Subtotal <strong>{{ cart.total_price | money_with_currency }}</strong></p>
+        <div class="cart-summary__actions">
+          <button class="button button--outline" type="submit" name="update">Update cart</button>
+          <button class="button" type="submit" name="checkout">Check out</button>
+        </div>
+      </div>
+    </form>
+  {% endif %}
+</section>

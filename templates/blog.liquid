@@ -1,1 +1,15 @@
-{% comment %}Derver demo layout{% endcomment %}
+<section class="shell page-spacing">
+  <h1>{{ blog.title | escape }}</h1>
+  {% paginate blog.articles by 12 %}
+    <ul class="link-list" role="list">
+      {% for article in blog.articles %}
+        <li><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></li>
+      {% else %}
+        <li>No posts yet.</li>
+      {% endfor %}
+    </ul>
+    {% if paginate.pages > 1 %}
+      <nav class="pagination" aria-label="Blog pages">{{ paginate | default_pagination }}</nav>
+    {% endif %}
+  {% endpaginate %}
+</section>

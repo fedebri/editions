@@ -1,1 +1,20 @@
-{% comment %}Derver demo layout{% endcomment %}
+<section class="shell page-spacing">
+  <h1>{{ collection.title | escape }}</h1>
+  {% if collection.description != blank %}
+    <div class="rte narrow">{{ collection.description }}</div>
+  {% endif %}
+  {% paginate collection.products by 24 %}
+    {% if collection.products_count > 0 %}
+      <ul class="product-grid product-grid--listing" role="list">
+        {% for product in collection.products %}
+          <li>{% render 'product-card', product: product %}</li>
+        {% endfor %}
+      </ul>
+      {% if paginate.pages > 1 %}
+        <nav class="pagination" aria-label="Collection pages">{{ paginate | default_pagination }}</nav>
+      {% endif %}
+    {% else %}
+      <p>No products are available in this collection.</p>
+    {% endif %}
+  {% endpaginate %}
+</section>

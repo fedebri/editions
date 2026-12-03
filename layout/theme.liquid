@@ -1,32 +1,63 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ request.locale.iso_code }}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Derver — Collectible cards</title>
-<link rel="stylesheet" href="{{ 'cards.css' | asset_url }}">
-{% unless settings.connected_collection %}<script src="{{ 'cards.js' | asset_url }}" defer></script>{% endunless %}
-{{ content_for_header }}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="{{ canonical_url | escape }}">
+  <link rel="icon" href="{{ 'derver-editions-mark.png' | asset_url }}" type="image/png">
+  <title>
+    {%- if template.name == 'index' and template.suffix == 'contact' -%}
+      Contact · Derver Editions
+    {%- elsif request.page_type == 'index' -%}
+      Derver Editions
+    {%- else -%}
+      {{ page_title | escape }} · Derver Editions
+    {%- endif -%}
+  </title>
+  {%- if page_description != blank -%}
+    <meta name="description" content="{{ page_description | escape }}">
+  {%- endif -%}
+  {{ 'cards.css' | asset_url | stylesheet_tag }}
+  {% if request.page_type == 'product' %}
+    <script src="{{ 'cards.js' | asset_url }}" defer></script>
+  {% endif %}
+  {{ content_for_header }}
 </head>
 <body>
-{{ content_for_layout }}
-{% if settings.connected_collection %}{% render 'collection-home' %}{% else %}
-<header><div class="brand"><img src="{{ 'derver-d-white.svg' | asset_url }}" width="61" height="21" alt="">Derver</div><button id="collection" hidden>My collection</button></header>
-<main>
-<figure aria-label="Derver collectible, Blue Study, edition 01"><span>Derver</span><strong>Blue<br>Study</strong><figcaption>Edition 01</figcaption></figure>
-<section aria-live="polite">
-<h1 tabindex="-1">Claim your card</h1>
-<p id="detail">Add Blue Study to your collection and request the printed edition.</p>
-<form id="address" hidden>
-<label>Recipient<input name="recipient" required value="Alex Example"></label>
-<label>Street address<input name="street" required value="12 Example Street"></label>
-<label>City and postal code<input name="city" required value="75001 Paris"></label>
-<label>Country<input name="country" required value="France"></label>
-</form>
-<button id="action" class="primary">Continue with demo account</button>
-<button id="edit" hidden>Edit address</button>
-</section>
-</main>
-<footer>Local demo · Simulated sign-in and mailing</footer>
-{% endif %}
-</body></html>
+  {%- liquid
+    assign contact_page = pages['contact']
+    assign contact_fallback = routes.root_url | append: '?view=contact'
+    assign contact_url = contact_page.url | default: contact_fallback
+    assign profile_url = routes.account_profile_url | default: routes.account_url
+    assign is_home = false
+    assign is_contact = false
+    if template.name == 'index' and template.suffix == blank
+      assign is_home = true
+    elsif template.suffix == 'contact' or page.handle == 'contact'
+      assign is_contact = true
+    endif
+  -%}
+  <a class="skip-link" href="#MainContent">Skip to content</a>
+  <header class="site-header">
+    <div class="shell site-header__inner">
+      <a class="brand" href="{{ routes.root_url }}">
+        <img src="{{ 'derver-editions-mark.png' | asset_url }}" width="34" height="34" alt="">
+        <span>Derver Editions</span>
+      </a>
+      {% unless request.page_type == 'password' %}
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="{{ routes.root_url }}"{% if is_home %} aria-current="page"{% endif %}>Home</a>
+          <a href="{{ contact_url | escape }}"{% if is_contact %} aria-current="page"{% endif %}>Contact</a>
+          <a href="{{ profile_url | escape }}">Profile</a>
+        </nav>
+      {% endunless %}
+    </div>
+  </header>
+  <main id="MainContent" tabindex="-1">
+    {{ content_for_layout }}
+  </main>
+  <footer class="site-footer">
+    <div class="shell">© {{ 'now' | date: '%Y' }} Derver</div>
+  </footer>
+</body>
+</html>

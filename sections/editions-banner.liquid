@@ -1,0 +1,53 @@
+<section class="shell homepage-banner" aria-labelledby="BannerHeading-{{ section.id }}">
+  <div class="banner">
+    <div class="banner__content">
+      <h1 id="BannerHeading-{{ section.id }}">{{ section.settings.heading | escape }}</h1>
+      <p>{{ section.settings.description | escape | newline_to_br }}</p>
+      {% render 'collection-home' %}
+    </div>
+    <div class="banner__image">
+      {%- if section.settings.image != blank -%}
+        {{
+          section.settings.image
+          | image_url: width: 1600
+          | image_tag: widths: '400, 640, 800, 1200, 1600',
+            sizes: '(max-width: 700px) 100vw, (max-width: 1440px) 54vw, 760px',
+            loading: 'eager', fetchpriority: 'high'
+        }}
+      {%- else -%}
+        <img
+          src="{{ 'editions-banner.webp' | asset_url }}"
+          alt="An electric-blue card resting on the pocket of a charcoal jacket"
+          width="1254"
+          height="1254"
+          fetchpriority="high"
+        >
+      {%- endif -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Editions banner",
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "image",
+      "label": "Banner image"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Derver Editions"
+    },
+    {
+      "type": "textarea",
+      "id": "description",
+      "label": "How Editions works",
+      "default": "Scan the hidden QR on your Editions garment and sign in to claim your card. Find it in My collection, where you can request a printed copy."
+    }
+  ]
+}
+{% endschema %}

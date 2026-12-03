@@ -1,0 +1,42 @@
+{% assign featured_products = section.settings.products | default: collections.all.products %}
+<section class="shell featured-editions" aria-labelledby="EditionsHeading-{{ section.id }}">
+  <h2 id="EditionsHeading-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+  {% if featured_products == blank %}
+    <p class="muted">Products will appear here when the next edition is available.</p>
+    <div class="product-grid" aria-hidden="true">
+      {% for number in (1..4) %}
+        {% assign placeholder = 'product-apparel-' | append: number %}
+        <div class="product-card__media">
+          {{ placeholder | placeholder_svg_tag }}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <ul class="product-grid" role="list">
+      {% for product in featured_products limit: 4 %}
+        <li>{% render 'product-card', product: product %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+{% schema %}
+{
+  "name": "Featured Editions",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Featured editions"
+    },
+    {
+      "type": "product_list",
+      "id": "products",
+      "label": "Featured products",
+      "info": "Choose up to four products. If empty, the first four online store products are shown.",
+      "limit": 4
+    }
+  ]
+}
+{% endschema %}

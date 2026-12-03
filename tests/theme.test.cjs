@@ -1,0 +1,259 @@
+const assert = require("node:assert/strict");
+const { existsSync, readFileSync } = require("node:fs");
+const path = require("node:path");
+const { after, before, test } = require("node:test");
+const { Liquid } = require("liquidjs");
+const { chromium } = require("playwright");
+
+const theme = path.resolve(__dirname, "..");
+const host = "https://derver.test";
+const engine = new Liquid({ root: path.join(theme, "snippets"), extname: ".liquid" });
+const read = file => readFileSync(path.join(theme, file), "utf8");
+
+const money = cents => (Number(cents) / 100).toLocaleString("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+engine.registerFilter("money", money);
+engine.registerFilter("money_with_currency", cents => money(cents) + " USD");
+engine.registerFilter("asset_url", asset => "/assets/" + asset);
+engine.registerFilter("stylesheet_tag", url => '<link rel="stylesheet" href="' + url + '">');
+engine.registerFilter("image_url", image => image.src);
+engine.registerFilter("image_tag", (src, ...attributes) => {
+  const { widths, sizes, ...html } = Object.fromEntries(attributes);
+  const props = Object.entries(html).map(([key, value]) => key + '="' + value + '"').join(" ");
+  return '<img src="' + src + '" width="160" height="160" ' + props + '>';
+});
+engine.registerFilter("placeholder_svg_tag", name => '<svg data-placeholder="' + name + '" viewBox="0 0 1 1"></svg>');
+engine.registerFilter("default_errors", errors => errors ?? "");
+
+// Simulate the Shopify-owned forms and their response data in the local fixture.
+engine.registerTag("form", {
+  parse(token, tokens) {
+    this.kind = token.args.match(/^'([^']+)'/)[1];
+    this.contents = [];
+    const stream = this.liquid.parser.parseStream(tokens);
+    stream.on("template", template => this.contents.push(template));
+    stream.on("tag:endform", () => stream.stop());
+    stream.start();
+  },
+  *render(context, emitter) {
+    const action = { product: "/cart/add", contact: "/contact", storefront_password: "/password" }[this.kind];
+    const data = context.getSync(["formFixtures", this.kind]) ?? {};
+    emitter.write('<form method="post" action="' + action + '">');
+    context.push({ form: data });
+    yield this.liquid.renderer.renderTemplates(this.contents, context, emitter);
+    context.pop();
+    emitter.write("</form>");
+  },
+});
+
+const image = { src: "/assets/editions-banner.webp", alt: "Cobalt edition artwork" };
+const alternateImage = { src: "/assets/derver-editions-mark.png", alt: "Derver mark" };
+const variants = [
+  { id: 401, title: "Ink / S", price: 18000, available: true, featured_image: image },
+  { id: 402, title: "Ink / M", price: 16000, compare_at_price: 18000, available: true, featured_image: alternateImage },
+  { id: 403, title: "Ink / L", price: 18000, available: false },
+];
+const products = ["Canvas jacket", "Work shirt", "Cotton knit", "Relaxed trousers", "Canvas cap"].map((title, index) => ({
+  title, url: "/products/" + title.toLowerCase().replaceAll(" ", "-"),
+  price_min: 16000, price_varies: index === 0, available: index !== 3,
+}));
+const jacket = {
+  ...products[0],
+  description: "<p>Heavy cotton canvas.</p>",
+  variants,
+  first_available_variant: variants[0],
+  selected_or_first_available_variant: variants[0],
+};
+const base = {
+  request: { locale: { iso_code: "en" }, page_type: "index" },
+  template: { name: "index" },
+  page_title: "Derver Editions",
+  canonical_url: host + "/",
+  routes: {
+    root_url: "/",
+    cart_url: "/cart",
+    account_url: "/account",
+    account_profile_url: "/account/profile",
+  },
+  settings: { collection_url: "/account/my-collection" },
+  pages: { contact: { url: "/pages/contact" } },
+  collections: { all: { products } },
+};
+
+async function renderPage(name, data = {}) {
+  const context = {
+    ...base,
+    request: { ...base.request, page_type: name.split(".")[0] },
+    template: { name: name.split(".")[0], suffix: name.split(".")[1] },
+    ...data,
+  };
+  const shopifyObjects = { globals: context };
+  if (name === "index") {
+    const { sections, order } = JSON.parse(read("templates/index.json"));
+    const html = await Promise.all(order.map(async id => {
+      const file = read("sections/" + sections[id].type + ".liquid");
+      const [source, schema] = file.split("{% schema %}");
+      const settings = Object.fromEntries(
+        JSON.parse(schema.split("{% endschema %}")[0]).settings.map(item => [item.id, item.default])
+      );
+      return engine.parseAndRender(source, {
+        ...context,
+        section: { id, settings: { ...settings, ...data.sections?.[id] } },
+      }, shopifyObjects);
+    }));
+    context.content_for_layout = html.join("");
+  } else {
+    context.content_for_layout = await engine.parseAndRender(
+      read("templates/" + name + ".liquid").replace("{% layout 'theme' %}", ""),
+      context,
+      shopifyObjects
+    );
+  }
+  return engine.parseAndRender(read("layout/theme.liquid"), context, shopifyObjects);
+}
+
+let browser;
+before(async () => {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
+});
+after(async () => { await browser?.close(); });
+
+async function fixturePage(t, viewport) {
+  const page = await browser.newPage({ viewport });
+  t.after(() => page.close());
+  await page.route(host + "/assets/*", async route => {
+    const asset = path.basename(new URL(route.request().url()).pathname);
+    await route.fulfill({ path: path.join(theme, "assets", asset) });
+  });
+  return page;
+}
+
+async function show(page, requestPath, template, data) {
+  await page.route(host + requestPath, async route => {
+    await route.fulfill({ contentType: "text/html", body: await renderPage(template, data) });
+  });
+  await page.goto(host + requestPath);
+}
+
+test("Home shows the Editions flow, four product links and three navigation items", async t => {
+  for (const width of [1440, 390, 320]) {
+    const page = await fixturePage(t, { width, height: 900 });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await show(page, "/", "index");
+    assert.equal(await page.getByRole("heading", { name: "Derver Editions" }).count(), 1);
+    assert.match(await page.locator(".banner").innerText(), /hidden QR.*printed copy/s);
+    assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account/my-collection");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Contact", "Profile"]);
+    assert.equal(await nav.getByRole("link", { name: "Home" }).getAttribute("href"), "/");
+    assert.equal(await nav.getByRole("link", { name: "Contact" }).getAttribute("href"), "/pages/contact");
+    assert.equal(await nav.getByRole("link", { name: "Profile" }).getAttribute("href"), "/account/profile");
+    assert.equal(await page.locator(".product-card").count(), 4);
+    assert.equal(await page.getByRole("link", { name: /Relaxed trousers.*Sold out/s }).count(), 1);
+    assert.match(await page.locator("footer").innerText(), /^© \d{4} Derver$/);
+    assert.equal(await page.locator("form").count(), 0);
+    assert.ok(await page.locator(".banner img").evaluate(img => img.naturalWidth > 0));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    if (process.env.THEME_SCREENSHOT_DIR && width !== 320) {
+      assert.ok(existsSync(process.env.THEME_SCREENSHOT_DIR));
+      await page.screenshot({
+        path: path.join(process.env.THEME_SCREENSHOT_DIR, "derver-preview-" + width + ".png"),
+        fullPage: true,
+      });
+    }
+  }
+});
+
+test("The homepage accepts a selected assortment and a merchant banner image", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/", "index", {
+    sections: {
+      banner: { image: alternateImage },
+      products: { products: [products[4], products[1]] },
+    },
+  });
+  assert.equal(await page.locator(".banner img").getAttribute("src"), alternateImage.src);
+  assert.deepEqual(await page.locator(".product-card__title").allTextContents(), ["Canvas cap", "Work shirt"]);
+});
+
+test("An empty store offers contact and account links and previews four empty product slots", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/", "index", { pages: {}, settings: {}, collections: { all: { products: [] } } });
+  assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account");
+  assert.equal(await page.locator(".product-card").count(), 0);
+  assert.equal(await page.locator(".product-grid [data-placeholder]").count(), 4);
+  await page.route(host + "/?view=contact", async route => {
+    await route.fulfill({ contentType: "text/html", body: await renderPage("index.contact", { pages: {} }) });
+  });
+  await page.getByRole("link", { name: "Contact" }).click();
+  assert.equal(await page.getByRole("heading", { name: "Contact" }).count(), 1);
+  assert.equal(await page.getByLabel("Email").getAttribute("name"), "contact[email]");
+  assert.equal(await page.getByLabel("Message").getAttribute("name"), "contact[body]");
+  assert.equal(await page.locator("form").evaluate(form => form.checkValidity()), false);
+  await page.getByLabel("Email").fill("buyer@example.test");
+  await page.getByLabel("Message").fill("A question about Editions.");
+  assert.equal(await page.locator("form").evaluate(form => form.checkValidity()), true);
+});
+
+test("A published contact page displays its content and the Shopify form confirmation", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/pages/contact", "page", {
+    page: { handle: "contact", title: "Contact", url: "/pages/contact", content: "<p>Questions about Editions?</p>" },
+    formFixtures: { contact: { "posted_successfully?": true } },
+  });
+  assert.ok(await page.getByText("Questions about Editions?").isVisible());
+  assert.match(await page.getByRole("status").innerText(), /Thanks for reaching out/);
+  assert.equal(await page.getByRole("button", { name: "Send message" }).count(), 0);
+});
+
+test("Product options update price and media and submit the selected variant to Shopify’s cart route", async t => {
+  const page = await fixturePage(t);
+  await show(page, jacket.url, "product", { product: jacket });
+  const select = page.getByLabel("Variant");
+  assert.equal(await select.inputValue(), "401");
+  assert.equal(await select.locator('option[value="403"]').isDisabled(), true);
+  await select.selectOption("402");
+  assert.equal(await page.locator("#ProductPrice").innerText(), "$160.00");
+  assert.equal(await page.locator("#ProductComparePrice").innerText(), "$180.00");
+  assert.equal(await page.locator("#ProductImage").getAttribute("src"), alternateImage.src);
+  await page.getByLabel("Quantity").fill("2");
+  await page.route(host + "/cart/add", route => route.fulfill({ body: "Cart fixture" }));
+  const posted = page.waitForRequest(host + "/cart/add");
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  const values = new URLSearchParams((await posted).postData());
+  assert.equal(values.get("id"), "402");
+  assert.equal(values.get("quantity"), "2");
+});
+
+test("Single-variant products submit their hidden ID and sold-out products offer no purchase form", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/products/single", "product", { product: { ...jacket, has_only_default_variant: true } });
+  assert.equal(await page.locator('form input[name="id"]').getAttribute("value"), "401");
+  await show(page, "/products/unavailable", "product", { product: { ...jacket, available: false } });
+  assert.equal(await page.getByRole("button", { name: "Add to cart" }).count(), 0);
+  assert.ok(await page.getByText("Sold out", { exact: true }).isVisible());
+});
+
+test("Cart provides update, remove and checkout controls without a header cart link", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/cart", "cart", {
+    cart: {
+      "empty?": false,
+      total_price: 32000,
+      items: [{
+        url: jacket.url, url_to_remove: "/cart/change?line=1&quantity=0",
+        title: jacket.title + " - " + variants[1].title,
+        product: jacket, variant: variants[1], quantity: 2, final_line_price: 32000,
+      }],
+    },
+  });
+  assert.equal(await page.getByLabel(/Quantity/).inputValue(), "2");
+  assert.equal(await page.getByRole("link", { name: /Remove Canvas jacket/ }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "Update cart" }).getAttribute("name"), "update");
+  assert.equal(await page.getByRole("button", { name: "Check out" }).getAttribute("name"), "checkout");
+  assert.equal(await page.locator(".site-nav a[href='/cart']").count(), 0);
+});

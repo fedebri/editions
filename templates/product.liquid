@@ -1,1 +1,71 @@
-{% comment %}Derver demo layout{% endcomment %}
+{%- liquid
+  assign selected_variant = product.selected_or_first_available_variant
+  if product.available and selected_variant.available == false
+    assign selected_variant = product.first_available_variant
+  endif
+  assign product_image = selected_variant.featured_image | default: product.featured_image
+-%}
+<section class="shell page-spacing product-detail">
+  <div class="product-detail__media">
+    {% if product_image %}
+      {% assign image_alt = product_image.alt | default: product.title %}
+      {{
+        product_image
+        | image_url: width: 1400
+        | image_tag: id: 'ProductImage', alt: image_alt,
+          widths: '400, 640, 900, 1200, 1400', sizes: '(max-width: 700px) 100vw, 52vw',
+          fetchpriority: 'high'
+      }}
+    {% else %}
+      <div aria-hidden="true">{{ 'product-1' | placeholder_svg_tag }}</div>
+    {% endif %}
+  </div>
+  <div class="product-detail__content">
+    <h1>{{ product.title | escape }}</h1>
+    <div class="product-detail__price" aria-live="polite">
+      <s id="ProductComparePrice"{% unless selected_variant.compare_at_price > selected_variant.price %} hidden{% endunless %}>
+        {{ selected_variant.compare_at_price | money }}
+      </s>
+      <span id="ProductPrice">{{ selected_variant.price | money }}</span>
+    </div>
+    {% if product.description != blank %}
+      <div class="rte">{{ product.description }}</div>
+    {% endif %}
+    {% if product.available %}
+      {% form 'product', product, class: 'form-stack' %}
+        {{ form.errors | default_errors }}
+        {% if product.has_only_default_variant %}
+          <input type="hidden" name="id" value="{{ selected_variant.id }}">
+        {% else %}
+          <label for="ProductVariant">Variant</label>
+          <select id="ProductVariant" name="id" required>
+            {% for variant in product.variants %}
+              {%- assign variant_image = variant.featured_image | default: product.featured_image -%}
+              <option
+                value="{{ variant.id }}"
+                {% if variant.id == selected_variant.id %}selected{% endif %}
+                {% unless variant.available %}disabled{% endunless %}
+                data-price="{{ variant.price | money | strip_html | escape }}"
+                {% if variant.compare_at_price > variant.price %}
+                  data-compare-price="{{ variant.compare_at_price | money | strip_html | escape }}"
+                {% endif %}
+                {% if variant_image %}
+                  data-image="{{ variant_image | image_url: width: 1200 }}"
+                  data-image-alt="{{ variant_image.alt | default: product.title | escape }}"
+                {% endif %}
+              >{{ variant.title | escape }} · {{ variant.price | money | strip_html }}{% unless variant.available %} · Sold out{% endunless %}</option>
+            {% endfor %}
+          </select>
+        {% endif %}
+        <label for="ProductQuantity">Quantity</label>
+        <input id="ProductQuantity" class="quantity" name="quantity" type="number" value="1" min="1" required>
+        <button class="button" type="submit" name="add">Add to cart</button>
+      {% endform %}
+      {% if cart.item_count > 0 %}
+        <a class="cart-link" href="{{ routes.cart_url }}">View cart ({{ cart.item_count }})</a>
+      {% endif %}
+    {% else %}
+      <p class="muted">Sold out</p>
+    {% endif %}
+  </div>
+</section>

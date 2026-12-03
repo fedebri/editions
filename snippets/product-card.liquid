@@ -1,0 +1,22 @@
+<a class="product-card" href="{{ product.url | escape }}">
+  <div class="product-card__media">
+    {%- if product.featured_image -%}
+      {{
+        product.featured_image
+        | image_url: width: 900
+        | image_tag: widths: '220, 360, 540, 720, 900',
+          sizes: '(max-width: 700px) 50vw, (max-width: 1440px) 25vw, 360px',
+          alt: '', loading: 'lazy'
+      }}
+    {%- else -%}
+      <div aria-hidden="true">{{ 'product-1' | placeholder_svg_tag }}</div>
+    {%- endif -%}
+  </div>
+  <div class="product-card__info">
+    <span class="product-card__title">{{ product.title | escape }}</span>
+    <span class="product-card__price">
+      {% unless product.available %}<span class="product-card__stock">Sold out</span>{% endunless %}
+      {% if product.price_varies %}From {% endif %}{{ product.price_min | money }}
+    </span>
+  </div>
+</a>

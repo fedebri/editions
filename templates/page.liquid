@@ -1,1 +1,10 @@
-{% comment %}Derver demo layout{% endcomment %}
+{% if page.handle == 'contact' %}
+  {% render 'contact-form', return_url: page.url %}
+{% else %}
+  <section class="shell page-spacing">
+    <div class="narrow">
+      <h1>{{ page.title | escape }}</h1>
+      <div class="rte">{{ page.content }}</div>
+    </div>
+  </section>
+{% endif %}

@@ -1,17 +1,12 @@
 [
   {
-    "name": "Derver collection",
+    "name": "Derver Editions",
     "settings": [
-      {
-        "type": "checkbox",
-        "id": "connected_collection",
-        "label": "Use the connected collection",
-        "default": false
-      },
       {
         "type": "url",
         "id": "collection_url",
-        "label": "My collection page URL"
+        "label": "My collection page URL",
+        "info": "Paste the buyer-facing URL of the Editions app page. If empty, the link opens Shopify customer accounts."
       }
     ]
   }

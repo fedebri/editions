@@ -1,11 +1,46 @@
-# Derver collectible cards
+# Derver Editions
 
-The local Shopify app in `editions-app/` connects a concealed garment QR to the buyer’s Shopify account, saves Blue Study to **My collection**, and sends the buyer’s confirmed address to a private staff mailing queue. Start the dev-store preview at step 6 in the local `SHOPIFY_DEV_SETUP.md`.
+The Shopify theme at the repository root is for `derver-editions-dev.myshopify.com`. It opens with an Editions banner and up to four featured products. Product pages use Shopify’s cart and checkout. The header links to Home, Contact and the native Shopify Profile.
 
-Open the local `index.html` to preview a scanned tag, simulate sign-in, collect Blue Study and request a printed card using fictional details. The browser remembers the claim and mailing status. Address fields stay in memory.
+## Preview the storefront
 
-The Derver development theme at the repository root opens in demo mode. The local theme ZIP (`derver-collectibles.zip`) is available for manual upload. Once the account page is available, enable **Theme settings → Derver collection → Use the connected collection** to show the account link on the storefront. Each garment has its own claim URL, generated from the embedded app. Rebuild the ZIP with `python3 mockup/package_theme.py`.
+Upload `derver-editions-theme.zip` from **Online Store → Themes → Import theme → Upload zip file** and open the imported theme’s preview. Run this command from the repository root to rebuild the ZIP.
 
-For GitHub sync, use the branch with the theme folders at its root. In the dev store, go to **Online Store → Themes → Add theme → Connect from GitHub** and select that branch. Edit the root theme files for GitHub sync. The ZIP builder packages the standalone mockup for manual upload.
+```sh
+python3 -m zipfile -c derver-editions-theme.zip assets config layout locales sections snippets templates
+```
 
-The app, browser mockup, ZIP, and dev-store guide are local companion files excluded from the theme branch. Earlier ALFIE work is preserved under `archive/`.
+In the theme editor, **Editions banner** controls the image and copy. **Featured Editions** accepts up to four products. Its default uses published Online Store products. An empty store shows preview tiles without purchase links.
+
+In **Theme settings → Derver Editions**, paste the customer-facing **My collection** page URL once the app page is available. The link opens Shopify customer accounts until a direct URL is set. The Profile link and the account extension both use Shopify’s current customer accounts.
+
+For GitHub sync, connect the branch with the theme folders at its root in **Online Store → Themes → Add theme → Connect from GitHub**.
+
+## Brand Shopify customer accounts
+
+Open **Settings → Checkout → Configurations → Edit** and select **Profile** in the page selector. In the account **Header**, upload [the square Derver mark](assets/derver-editions-mark.png). Set the account **Main** background to `#F8F8F5` and accent to `#1643C9`. Preview Profile and My collection together and save the account configuration. The theme ZIP styles the online store, while Shopify saves account styles in this editor. [Shopify account branding](https://help.shopify.com/en/manual/customers/customer-accounts/customize-customer-accounts/customize)
+
+## Local checks
+
+Run Shopify Theme Check on the theme directories, or extract the ZIP into a temporary directory and run `shopify theme check --path <extracted-directory> --fail-level warning`. The browser fixtures use Node’s test runner with LiquidJS and Playwright installed in a temporary directory.
+
+```sh
+qa_dir=$(mktemp -d)
+npm install --prefix "$qa_dir" liquidjs@10.31.0 playwright@1.62.1
+"$qa_dir/node_modules/.bin/playwright" install chromium
+NODE_PATH="$qa_dir/node_modules" node --test tests/theme.test.cjs
+```
+
+## Local app and claim demo
+
+The local Shopify app in `editions-app/` connects a concealed garment QR to the buyer’s Shopify account, saves Blue Study to **My collection**, and sends the buyer’s confirmed address to a private staff mailing queue. Start the dev-store app preview at step 6 in the local `SHOPIFY_DEV_SETUP.md`.
+
+Open the local `index.html` to simulate sign-in, collect Blue Study and request a printed card with fictional details. Address fields stay in memory. Run `python3 mockup/package_theme.py` to rebuild its separate `derver-collectibles.zip`.
+
+The app, browser mockup, ZIP files, and dev-store guide are local companion files excluded from the theme branch. Earlier ALFIE work is preserved under `archive/`.
+
+## Banner artwork
+
+The [default banner](assets/editions-banner.webp) was made with the built-in ImageGen tool using this prompt.
+
+> Editorial product still life for the image half of the Derver Editions Shopify homepage. Photograph a single vivid electric-cobalt collectible card, thick matte uncoated paper with a subtle abstract blue-on-blue printed study, resting at a slight diagonal on the folded chest pocket of a charcoal workwear jacket. Authentic twill seams, indigo fibers, natural hard side light, shadow and restrained film grain. Tight square crop, card near the center with the full silhouette and garment texture visible. Deep ink-blue tones and a luminous blue card, quiet high-end fashion lookbook. No people, lettering, QR codes, logos, borders or watermark.

@@ -1,1 +1,22 @@
-{% comment %}Derver demo layout{% endcomment %}
+<section class="shell page-spacing">
+  <h1>Search</h1>
+  <form class="form-stack narrow" action="{{ routes.search_url }}" method="get" role="search">
+    <label for="SearchTerms">Search the store</label>
+    <input id="SearchTerms" name="q" type="search" value="{{ search.terms | escape }}" required>
+    <button class="button" type="submit">Search</button>
+  </form>
+  {% if search.performed %}
+    {% paginate search.results by 24 %}
+      <ul class="link-list" role="list">
+        {% for result in search.results %}
+          <li><a href="{{ result.url | escape }}">{{ result.title | escape }}</a></li>
+        {% else %}
+          <li>No results found.</li>
+        {% endfor %}
+      </ul>
+      {% if paginate.pages > 1 %}
+        <nav class="pagination" aria-label="Search results pages">{{ paginate | default_pagination }}</nav>
+      {% endif %}
+    {% endpaginate %}
+  {% endif %}
+</section>

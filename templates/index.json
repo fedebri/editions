@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "banner": {
+      "type": "editions-banner"
+    },
+    "products": {
+      "type": "featured-editions"
+    }
+  },
+  "order": ["banner", "products"]
+}

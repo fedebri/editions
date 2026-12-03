@@ -1,0 +1,24 @@
+<section class="shell page-spacing">
+  <div class="narrow">
+    <h1>{{ page.title | default: 'Contact' | escape }}</h1>
+    {% if page.content != blank %}
+      <div class="rte">{{ page.content }}</div>
+    {% endif %}
+    {% form 'contact', id: 'ContactForm', class: 'form-stack', return_to: return_url %}
+      {% if form.posted_successfully? %}
+        <p class="form-status" role="status">Thanks for reaching out. We’ll be in touch.</p>
+      {% else %}
+        {% if form.errors %}
+          <div class="form-status" role="alert">{{ form.errors | default_errors }}</div>
+        {% endif %}
+        <label for="ContactName">Name</label>
+        <input id="ContactName" type="text" name="contact[name]" autocomplete="name" value="{{ form.name | default: customer.name | escape }}">
+        <label for="ContactEmail">Email</label>
+        <input id="ContactEmail" type="email" name="contact[email]" autocomplete="email" value="{{ form.email | default: customer.email | escape }}" required>
+        <label for="ContactMessage">Message</label>
+        <textarea id="ContactMessage" name="contact[body]" rows="6" required>{{ form.body | escape }}</textarea>
+        <button class="button" type="submit">Send message</button>
+      {% endif %}
+    {% endform %}
+  </div>
+</section>
