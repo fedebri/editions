@@ -137,7 +137,7 @@ async function show(page, requestPath, template, data) {
   await page.goto(host + requestPath);
 }
 
-test("Home shows the Editions flow, four product links and three navigation items", async t => {
+test("Home shows an edge-to-edge Editions banner, four products and simplified navigation", async t => {
   for (const width of [1440, 390, 320]) {
     const page = await fixturePage(t, { width, height: 900 });
     const errors = [];
@@ -145,10 +145,12 @@ test("Home shows the Editions flow, four product links and three navigation item
     await show(page, "/", "index");
     assert.equal(await page.getByRole("heading", { name: "Derver Editions" }).count(), 1);
     assert.match(await page.locator(".banner").innerText(), /hidden QR.*printed copy/s);
-    assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account/my-collection");
+    assert.equal(await page.getByRole("link", { name: "How Editions works" }).getAttribute("href"), "/?view=editions");
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Contact", "Profile"]);
-    assert.equal(await nav.getByRole("link", { name: "Home" }).getAttribute("href"), "/");
+    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Contact", "Profile"]);
+    const wordmark = page.getByRole("link", { name: "Derver Editions" });
+    assert.equal(await wordmark.getAttribute("href"), "/");
+    assert.equal(await wordmark.getAttribute("aria-current"), "page");
     assert.equal(await nav.getByRole("link", { name: "Contact" }).getAttribute("href"), "/pages/contact");
     assert.equal(await nav.getByRole("link", { name: "Profile" }).getAttribute("href"), "/account/profile");
     assert.equal(await page.locator(".product-card").count(), 4);
@@ -156,12 +158,40 @@ test("Home shows the Editions flow, four product links and three navigation item
     assert.match(await page.locator("footer").innerText(), /^© \d{4} Derver$/);
     assert.equal(await page.locator("form").count(), 0);
     assert.ok(await page.locator(".banner img").evaluate(img => img.naturalWidth > 0));
+    const banner = await page.locator(".banner").boundingBox();
+    assert.equal(banner.x, 0);
+    assert.equal(banner.width, width);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     if (process.env.THEME_SCREENSHOT_DIR && width !== 320) {
       assert.ok(existsSync(process.env.THEME_SCREENSHOT_DIR));
       await page.screenshot({
         path: path.join(process.env.THEME_SCREENSHOT_DIR, "derver-preview-" + width + ".png"),
+        fullPage: true,
+      });
+    }
+  }
+});
+
+test("The banner opens the merchant guide and collectors can access their account from it", async t => {
+  for (const width of [1440, 390]) {
+    const page = await fixturePage(t, { width, height: 900 });
+    const guidePath = "/?view=editions";
+    await page.route(host + guidePath, async route => {
+      await route.fulfill({ contentType: "text/html", body: await renderPage("index.editions") });
+    });
+    await show(page, "/", "index");
+    await page.getByRole("link", { name: "How Editions works" }).click();
+    assert.equal(page.url(), host + guidePath);
+    assert.equal(await page.title(), "How Editions works · Derver Editions");
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), host + guidePath);
+    assert.equal(await page.getByRole("heading", { name: "From garment tag to collectible" }).count(), 1);
+    assert.match(await page.getByText(/^A claim links/).innerText(), /Sales totals and store-level attribution require POS/);
+    assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account/my-collection");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.THEME_SCREENSHOT_DIR) {
+      await page.screenshot({
+        path: path.join(process.env.THEME_SCREENSHOT_DIR, "editions-guide-" + width + ".png"),
         fullPage: true,
       });
     }
@@ -183,7 +213,6 @@ test("The homepage accepts a selected assortment and a merchant banner image", a
 test("An empty store offers contact and account links and previews four empty product slots", async t => {
   const page = await fixturePage(t);
   await show(page, "/", "index", { pages: {}, settings: {}, collections: { all: { products: [] } } });
-  assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account");
   assert.equal(await page.locator(".product-card").count(), 0);
   assert.equal(await page.locator(".product-grid [data-placeholder]").count(), 4);
   await page.route(host + "/?view=contact", async route => {
@@ -197,6 +226,12 @@ test("An empty store offers contact and account links and previews four empty pr
   await page.getByLabel("Email").fill("buyer@example.test");
   await page.getByLabel("Message").fill("A question about Editions.");
   assert.equal(await page.locator("form").evaluate(form => form.checkValidity()), true);
+});
+
+test("The guide points to Shopify accounts when a collection page URL is absent", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/?view=editions", "index.editions", { settings: {} });
+  assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account");
 });
 
 test("A published contact page displays its content and the Shopify form confirmation", async t => {

@@ -153,10 +153,6 @@ img {
   font-size: .9rem;
 }
 
-.homepage-banner {
-  padding-top: clamp(1rem, 2.6vw, 2.5rem);
-}
-
 .banner {
   display: grid;
   grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
@@ -322,6 +318,67 @@ img {
 
 .page-spacing > p, .page-spacing > .button, .rte, .form-stack {
   margin-top: 1.25rem;
+}
+
+.editions-guide {
+  max-width: 1160px;
+}
+
+.editions-guide__intro, .editions-guide__section {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+}
+
+.editions-guide__intro {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  padding-bottom: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.editions-guide__intro p {
+  max-width: 45ch;
+  margin-top: 1.25rem;
+  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+}
+
+.editions-guide__intro img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.editions-guide__section, .editions-guide__collection {
+  padding-block: clamp(1.75rem, 3.5vw, 3rem);
+  border-top: 1px solid var(--rule);
+}
+
+.editions-guide__steps, .editions-guide__benefits {
+  margin: 0;
+}
+
+.editions-guide__steps {
+  padding-inline-start: 1.5rem;
+}
+
+.editions-guide__steps > li + li, .editions-guide__benefits dd + dt {
+  margin-top: 1.25rem;
+}
+
+.editions-guide__steps li::marker {
+  color: var(--blue);
+  font-weight: 550;
+}
+
+.editions-guide__steps h3, .editions-guide__benefits dt {
+  margin: 0 0 .25rem;
+  font-size: 1.15rem;
+  font-weight: 550;
+}
+
+.editions-guide__benefits dd {
+  margin: 0;
 }
 
 .rte img, .rte video {
@@ -490,6 +547,10 @@ textarea {
   .banner, .product-detail {
     grid-template-columns: 1fr;
     min-height: auto;
+  }
+
+  .editions-guide__intro, .editions-guide__section {
+    grid-template-columns: 1fr;
   }
 
   .banner__image {

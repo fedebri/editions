@@ -1,6 +1,6 @@
 # Derver Editions
 
-The Shopify theme at the repository root is for `derver-editions-dev.myshopify.com`. It opens with an Editions banner and up to four featured products. Product pages use Shopify’s cart and checkout. The header links to Home, Contact and the native Shopify Profile.
+The Shopify theme at the repository root is for `derver-editions-dev.myshopify.com`. It opens with a full-width Editions banner and up to four featured products. Product pages use Shopify’s cart and checkout. The header wordmark links home, alongside Contact and the native Shopify Profile.
 
 ## Preview the storefront
 
@@ -12,7 +12,7 @@ python3 -m zipfile -c derver-editions-theme.zip assets config layout locales sec
 
 In the theme editor, **Editions banner** controls the image and copy. **Featured Editions** accepts up to four products. Its default uses published Online Store products. An empty store shows preview tiles without purchase links.
 
-In **Theme settings → Derver Editions**, paste the customer-facing **My collection** page URL once the app page is available. The link opens Shopify customer accounts until a direct URL is set. The Profile link and the account extension both use Shopify’s current customer accounts.
+The banner’s **How Editions works** button opens the store-owner guide at `/?view=editions`. In **Theme settings → Derver Editions**, paste the customer-facing **My collection** page URL once the app page is available. The link at the end of the guide opens Shopify customer accounts until a direct URL is set. The Profile link and the account extension both use Shopify’s current customer accounts.
 
 For GitHub sync, connect the branch with the theme folders at its root in **Online Store → Themes → Add theme → Connect from GitHub**.
 

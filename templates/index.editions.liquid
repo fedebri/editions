@@ -1,0 +1,48 @@
+<article class="shell page-spacing editions-guide">
+  <header class="editions-guide__intro">
+    <div>
+      <h1>How Editions works</h1>
+      <p>Give customers a reason to reconnect with your brand after they buy in a shop. Editions turns a QR code on each garment into a collectible tied to the customer’s Shopify account.</p>
+    </div>
+    <img
+      src="{{ 'editions-banner.webp' | asset_url }}"
+      alt="A blue collectible card on a charcoal jacket pocket"
+      width="1254"
+      height="1254"
+    >
+  </header>
+
+  <section class="editions-guide__section" aria-labelledby="EditionsJourney">
+    <h2 id="EditionsJourney">From garment tag to collectible</h2>
+    <ol class="editions-guide__steps">
+      <li>
+        <h3>Print one QR per garment</h3>
+        <p>Enter the garment variant’s SKU in Editions, generate a unique QR code, and print it on a concealed tag. Each code belongs to one physical item.</p>
+      </li>
+      <li>
+        <h3>Let the buyer claim the edition</h3>
+        <p>After purchase, the buyer scans the tag and signs in to Shopify. They claim the card once and it appears in <strong>My collection</strong>.</p>
+      </li>
+      <li>
+        <h3>Fulfill the collectible request</h3>
+        <p>The buyer can request a printed card and confirm their mailing address. The request goes to your staff queue so your team can pack and send it. A numbered print or another small collectible could serve as the physical reward.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="editions-guide__section" aria-labelledby="EditionsBenefits">
+    <h2 id="EditionsBenefits">What it gives your store</h2>
+    <dl class="editions-guide__benefits">
+      <dt>Offline engagement</dt>
+      <dd>A claim links a tagged SKU to a signed-in customer. For garments sold offline, it provides a post-purchase signal when the buyer claims their edition. Sales totals and store-level attribution require POS or retailer records tied to the sale.</dd>
+      <dt>Customer retention</dt>
+      <dd>The collection gives buyers a reason to return to their account. Future releases can give them another piece to discover and collect.</dd>
+      <dt>Brand awareness and loyalty</dt>
+      <dd>A printed card extends the brand experience beyond the garment. Edition artwork and stories give customers something they can keep, display, or share.</dd>
+    </dl>
+  </section>
+
+  <div class="editions-guide__collection">
+    {% render 'collection-home' %}
+  </div>
+</article>

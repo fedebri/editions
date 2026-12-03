@@ -1,9 +1,12 @@
-<section class="shell homepage-banner" aria-labelledby="BannerHeading-{{ section.id }}">
+<section aria-labelledby="BannerHeading-{{ section.id }}">
   <div class="banner">
     <div class="banner__content">
       <h1 id="BannerHeading-{{ section.id }}">{{ section.settings.heading | escape }}</h1>
       <p>{{ section.settings.description | escape | newline_to_br }}</p>
-      {% render 'collection-home' %}
+      {% assign guide_url = routes.root_url | append: '?view=editions' %}
+      <a class="button button--light" href="{{ guide_url | escape }}">
+        How Editions works <span aria-hidden="true">→</span>
+      </a>
     </div>
     <div class="banner__image">
       {%- if section.settings.image != blank -%}
@@ -11,7 +14,7 @@
           section.settings.image
           | image_url: width: 1600
           | image_tag: widths: '400, 640, 800, 1200, 1600',
-            sizes: '(max-width: 700px) 100vw, (max-width: 1440px) 54vw, 760px',
+            sizes: '(max-width: 700px) 100vw, 54vw',
             loading: 'eager', fetchpriority: 'high'
         }}
       {%- else -%}

@@ -3,11 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="canonical" href="{{ canonical_url | escape }}">
+  {%- assign page_canonical_url = canonical_url -%}
+  {%- if template.name == 'index' and template.suffix == 'editions' -%}
+    {%- assign page_canonical_url = canonical_url | split: '?' | first | append: '?view=editions' -%}
+  {%- endif -%}
+  <link rel="canonical" href="{{ page_canonical_url | escape }}">
   <link rel="icon" href="{{ 'derver-editions-mark.png' | asset_url }}" type="image/png">
   <title>
     {%- if template.name == 'index' and template.suffix == 'contact' -%}
       Contact · Derver Editions
+    {%- elsif template.name == 'index' and template.suffix == 'editions' -%}
+      How Editions works · Derver Editions
     {%- elsif request.page_type == 'index' -%}
       Derver Editions
     {%- else -%}
@@ -33,20 +39,20 @@
     assign is_contact = false
     if template.name == 'index' and template.suffix == blank
       assign is_home = true
-    elsif template.suffix == 'contact' or page.handle == 'contact'
+    endif
+    if template.suffix == 'contact' or page.handle == 'contact'
       assign is_contact = true
     endif
   -%}
   <a class="skip-link" href="#MainContent">Skip to content</a>
   <header class="site-header">
     <div class="shell site-header__inner">
-      <a class="brand" href="{{ routes.root_url }}">
+      <a class="brand" href="{{ routes.root_url }}"{% if is_home %} aria-current="page"{% endif %}>
         <img src="{{ 'derver-editions-mark.png' | asset_url }}" width="34" height="34" alt="">
         <span>Derver Editions</span>
       </a>
       {% unless request.page_type == 'password' %}
         <nav class="site-nav" aria-label="Main navigation">
-          <a href="{{ routes.root_url }}"{% if is_home %} aria-current="page"{% endif %}>Home</a>
           <a href="{{ contact_url | escape }}"{% if is_contact %} aria-current="page"{% endif %}>Contact</a>
           <a href="{{ profile_url | escape }}">Profile</a>
         </nav>
