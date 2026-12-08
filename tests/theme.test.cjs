@@ -146,10 +146,11 @@ test("Home shows an edge-to-edge Editions banner, four products and simplified n
     assert.match(await page.locator(".banner").innerText(), /hidden QR.*printed copy/s);
     assert.equal(await page.getByRole("link", { name: "How Editions works" }).getAttribute("href"), "/?view=editions");
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Contact", "Profile"]);
+    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Claim", "Contact", "Profile"]);
     const wordmark = page.getByRole("link", { name: "Derver Editions" });
     assert.equal(await wordmark.getAttribute("href"), "/");
     assert.equal(await wordmark.getAttribute("aria-current"), "page");
+    assert.equal(await nav.getByRole("link", { name: "Claim" }).getAttribute("href"), "/apps/derver-cards");
     assert.equal(await nav.getByRole("link", { name: "Contact" }).getAttribute("href"), "/pages/contact");
     assert.equal(await nav.getByRole("link", { name: "Profile" }).getAttribute("href"), "/account/profile");
     assert.equal(await page.locator(".product-card").count(), 4);
@@ -185,8 +186,11 @@ test("The banner opens the merchant guide and collectors can access their accoun
     assert.equal(await page.title(), "How Editions works · Derver Editions");
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), host + guidePath);
     assert.equal(await page.getByRole("heading", { name: "From garment tag to collectible" }).count(), 1);
-    assert.match(await page.getByText(/^A claim links/).innerText(), /Sales totals and store-level attribution require POS/);
+    assert.match(await page.getByText(/^A claim links/).innerText(), /Sales totals and attribution to an actual transaction require POS/);
     assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account/my-collection");
+    assert.equal(await page.getByRole("link", { name: "Claim an edition" }).getAttribute("href"), "/apps/derver-cards");
+    assert.equal(await page.getByRole("link", { name: "Open sample claim" }).getAttribute("href"), "/apps/derver-cards/sample");
+    assert.equal(await page.getByRole("img", { name: "Sample claim QR code" }).getAttribute("src"), "/apps/derver-cards/sample-qr.png");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.THEME_SCREENSHOT_DIR) {
       await page.screenshot({

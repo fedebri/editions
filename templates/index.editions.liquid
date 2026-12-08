@@ -17,7 +17,7 @@
     <ol class="editions-guide__steps">
       <li>
         <h3>Print one QR per garment</h3>
-        <p>Enter the garment variant’s SKU in Editions, generate a unique QR code, and print it on a concealed tag. Each code belongs to one physical item.</p>
+        <p>Choose the garment variant’s SKU and the stockist that will receive it. Generate a unique QR code in Editions and print it on a concealed tag. Each code belongs to one physical item.</p>
       </li>
       <li>
         <h3>Let the buyer claim the edition</h3>
@@ -34,7 +34,7 @@
     <h2 id="EditionsBenefits">What it gives your store</h2>
     <dl class="editions-guide__benefits">
       <dt>Offline engagement</dt>
-      <dd>A claim links a tagged SKU to a signed-in customer. For garments sold offline, it provides a post-purchase signal when the buyer claims their edition. Sales totals and store-level attribution require POS or retailer records tied to the sale.</dd>
+      <dd>A claim links a tagged SKU to a signed-in customer. The tag’s recorded stockist helps you see where you allocated that garment. Sales totals and attribution to an actual transaction require POS or retailer records tied to the sale.</dd>
       <dt>Customer retention</dt>
       <dd>The collection gives buyers a reason to return to their account. Future releases can give them another piece to discover and collect.</dd>
       <dt>Brand awareness and loyalty</dt>
@@ -42,7 +42,22 @@
     </dl>
   </section>
 
+  <section class="editions-guide__section" aria-labelledby="EditionsSample">
+    <h2 id="EditionsSample">Try a sample claim</h2>
+    <div class="editions-guide__sample">
+      {% comment %}The app proxy generates this QR for the active shop.{% endcomment %}
+      {% # theme-check-disable RemoteAsset %}
+      <img src="/apps/derver-cards/sample-qr.png" width="160" height="160" loading="lazy" alt="Sample claim QR code">
+      {% # theme-check-enable RemoteAsset %}
+      <div>
+        <p>Scan the QR with your phone to try collecting Blue Study.</p>
+        <a href="/apps/derver-cards/sample">Open sample claim</a>
+      </div>
+    </div>
+  </section>
+
   <div class="editions-guide__collection">
+    <a class="button" href="/apps/derver-cards">Claim an edition <span aria-hidden="true">→</span></a>
     {% render 'collection-home' %}
   </div>
 </article>

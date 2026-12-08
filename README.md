@@ -12,7 +12,7 @@ python3 -m zipfile -c derver-editions-theme.zip assets config layout locales sec
 
 In the theme editor, **Editions banner** controls the image and copy. **Featured Editions** accepts up to four products. Its default uses published Online Store products. An empty store shows preview tiles without purchase links.
 
-The banner’s **How Editions works** button opens the store-owner guide at `/?view=editions`. In **Theme settings → Derver Editions**, paste the customer-facing **My collection** page URL once the app page is available. The link at the end of the guide opens Shopify customer accounts until a direct URL is set. The Profile link and the account extension both use Shopify’s current customer accounts.
+The banner’s **How Editions works** button opens the store-owner guide at `/?view=editions`. The header and guide link to **Claim** through the Editions app proxy. The guide’s sample QR opens a reusable walkthrough. In **Theme settings → Derver Editions**, paste the customer-facing **My collection** page URL once the app page is available. The collection link opens Shopify customer accounts until a direct URL is set.
 
 For GitHub sync, connect the branch with the theme folders at its root in **Online Store → Themes → Add theme → Connect from GitHub**.
 
@@ -33,7 +33,7 @@ NODE_PATH="$qa_dir/node_modules" node --test tests/theme.test.cjs
 
 ## Local app and claim demo
 
-The local Shopify app in `editions-app/` connects a concealed garment QR to the buyer’s Shopify account, saves Blue Study to **My collection**, and sends the buyer’s confirmed address to a private staff mailing queue. Start the dev-store app preview at step 6 in the local `SHOPIFY_DEV_SETUP.md`.
+The local Shopify app in `editions-app/` records the Shopify variant and stockist selected for each new QR. It saves the claimed Blue Study edition to the buyer’s **My collection** and sends confirmed mailing requests to a private staff queue. Staff can mark a request as done and find it in **Mailing archive**. Start the dev-store app preview at step 6 in the local `SHOPIFY_DEV_SETUP.md`, then follow [the workflow tests](EDITIONS_WORKFLOW_TESTS.md).
 
 Open the local `index.html` to simulate sign-in, collect Blue Study and request a printed card with fictional details. Address fields stay in memory. Run `python3 mockup/package_theme.py` to rebuild its separate `derver-collectibles.zip`.
 

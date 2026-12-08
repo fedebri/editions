@@ -381,6 +381,77 @@ img {
   margin: 0;
 }
 
+.editions-guide__sample, .editions-guide__collection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+.editions-guide__sample img {
+  flex: none;
+  background: #fff;
+  border: 1px solid var(--rule);
+}
+
+.editions-guide__sample a {
+  display: inline-block;
+  margin-top: .5rem;
+  color: var(--blue);
+}
+
+.claim-page {
+  max-width: 1160px;
+}
+
+.claim-page__actions {
+  margin-top: 1rem;
+}
+
+.claim-page__actions :is(p + a, p + form) {
+  margin-top: 1.25rem;
+}
+
+.claim-page--garment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "heading garment" "actions garment";
+  grid-template-rows: auto 1fr;
+  gap: 1rem clamp(1.5rem, 5vw, 5rem);
+  align-items: start;
+}
+
+.claim-page--garment .claim-page__heading {
+  grid-area: heading;
+}
+
+.claim-page--garment .claim-page__actions {
+  grid-area: actions;
+  margin-top: 0;
+}
+
+.claim-garment {
+  grid-area: garment;
+  border: 1px solid var(--rule);
+}
+
+.claim-garment img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--surface);
+}
+
+.claim-garment__details {
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.claim-garment h2 {
+  margin-bottom: .5rem;
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+}
+
 .rte img, .rte video {
   max-width: 100%;
   height: auto;
@@ -547,6 +618,12 @@ textarea {
 
   .editions-guide__intro, .editions-guide__section {
     grid-template-columns: 1fr;
+  }
+
+  .claim-page--garment {
+    grid-template-columns: 1fr;
+    grid-template-areas: "heading" "garment" "actions";
+    grid-template-rows: auto;
   }
 
   .banner__image {

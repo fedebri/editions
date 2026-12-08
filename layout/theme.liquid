@@ -53,6 +53,7 @@
       </a>
       {% unless request.page_type == 'password' %}
         <nav class="site-nav" aria-label="Main navigation">
+          <a href="/apps/derver-cards"{% if request.path == '/apps/derver-cards' %} aria-current="page"{% endif %}>Claim</a>
           <a href="{{ contact_url | escape }}"{% if is_contact %} aria-current="page"{% endif %}>Contact</a>
           <a href="{{ profile_url | escape }}">Profile</a>
         </nav>
