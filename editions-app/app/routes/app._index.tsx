@@ -7,6 +7,7 @@ import * as v from "valibot";
 import { listStockists, stockistIdSchema, tagCatalogSelection, variantIdSchema } from "../catalog.server";
 import { ClaimError, issueTag, mailingQueue, markMailingDone, tagCounts } from "../editions.server";
 import { authenticate } from "../shopify.server";
+import { skuSelection } from "../sku-selection";
 import { formattedAddress } from "../../shared/collection";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -85,7 +86,7 @@ export default function EditionsAdmin() {
   const issuer = useFetcher<typeof action>();
   const mailing = useFetcher<typeof action>();
   const shopify = useAppBridge();
-  const [selected, setSelected] = useState<{ id: string; label: string }>();
+  const [selected, setSelected] = useState<{ productId: string; id: string; label: string }>();
   const [pickerError, setPickerError] = useState("");
   const tag = issuer.data && "tag" in issuer.data ? issuer.data.tag : undefined;
   const pageLink = (page: number) => `?mailing=${archive ? "archive" : "pending"}&page=${page}`;
@@ -93,20 +94,20 @@ export default function EditionsAdmin() {
   async function chooseVariant() {
     setPickerError("");
     try {
-      const picked = await shopify.resourcePicker({
-        type: "variant", action: "select", multiple: false, filter: { query: "sku:*" },
-        selectionIds: selected ? [{ id: selected.id }] : [],
+      const products = await shopify.resourcePicker({
+        type: "product", action: "select", multiple: false, filter: { variants: true, query: "sku:*" },
+        selectionIds: selected ? [{ id: selected.productId, variants: [{ id: selected.id }] }] : [],
       });
-      const variant = picked?.[0];
-      if (!variant) return;
-      if (!variant.sku?.trim()) {
+      const result = skuSelection(products);
+      if (!result) return;
+      if (result.error) {
         setSelected(undefined);
-        setPickerError("Select a variant that has a SKU.");
+        setPickerError(result.error);
         return;
       }
-      setSelected({ id: variant.id, label: variant.sku + " · " + variant.displayName });
+      setSelected(result.selection);
     } catch {
-      setPickerError("The Shopify variant picker could not open. Reload the app and try again.");
+      setPickerError("The Shopify product picker could not open. Reload the app and try again.");
     }
   }
 

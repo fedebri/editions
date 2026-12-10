@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as WorkerResponse } from "miniflare";
+import { skuSelection } from "../app/sku-selection";
 
 const shop = "editions-fixture.myshopify.com";
 const otherShop = "second-fixture.myshopify.com";
@@ -21,6 +22,21 @@ const variant = {
 };
 const address = { recipient: "Test Recipient", street: "1 Example Street", apartment: "",
   city: "Paris", region: "", postalCode: "75001", countryCode: "FR" };
+
+test("the product picker selects one SKU and labels products with a default variant", () => {
+  const product = {
+    id: "gid://shopify/Product/70", title: "Fixture jacket", hasOnlyDefaultVariant: true,
+    variants: [{ id: variant.id, sku: variant.sku, title: "Default Title" }],
+  };
+  assert.deepEqual(skuSelection([product]), {
+    selection: { productId: product.id, id: variant.id, label: "TEST-JACKET · Fixture jacket" },
+  });
+  const options = { ...product, hasOnlyDefaultVariant: false, variants: [variant] };
+  assert.equal(skuSelection([options])?.selection?.label, "TEST-JACKET · Fixture jacket · Ink / M");
+  assert.equal(skuSelection(undefined), undefined);
+  assert.ok(skuSelection([{ ...options, variants: [...options.variants, { ...variant, id: "gid://shopify/ProductVariant/702" }] }])?.error);
+  assert.ok(skuSelection([{ ...product, variants: [{ ...product.variants[0], sku: "" }] }])?.error);
+});
 
 test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const { configPath } = JSON.parse(await readFile(".wrangler/deploy/config.json", "utf8")) as { configPath: string };

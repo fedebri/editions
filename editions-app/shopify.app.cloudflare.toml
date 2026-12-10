@@ -1,5 +1,6 @@
 client_id = "e64798cbe9ea3c7b4ea918dfe258037d"
-name = "derver editions dev"
+name = "derver-editions-app"
+handle = "derver-editions-dev"
 application_url = "https://derver-editions-dev.drvr-web.workers.dev"
 embedded = true
 
