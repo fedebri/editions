@@ -1,9 +1,8 @@
-# Local project files and earlier prototypes
+# Local work and generated exports
 /archive/
-/editions-app/
 /mockup/
 /index.html
 /SHOPIFY_DEV_SETUP.md
-/derver-collectibles.zip
-/derver-editions-theme.zip
+/plant-images/
+/*.zip
 .DS_Store

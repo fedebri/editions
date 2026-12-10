@@ -1,0 +1,10 @@
+{
+  "name": "derver-my-collection",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@shopify/ui-extensions": "~2026.10.0",
+    "preact": "^10.26.0",
+    "@preact/signals": "^2.3.0"
+  }
+}

@@ -1,0 +1,41 @@
+client_id = "e64798cbe9ea3c7b4ea918dfe258037d"
+name = "derver editions dev"
+application_url = "https://derver-editions-dev.drvr-web.workers.dev"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = false
+dev_store_url = "derver-editions-dev.myshopify.com"
+
+[access_scopes]
+scopes = "read_products,write_app_proxy,customer_read_customers"
+
+[auth]
+redirect_urls = ["https://derver-editions-dev.drvr-web.workers.dev/auth/callback"]
+
+[app_proxy]
+prefix = "apps"
+subpath = "derver-cards"
+url = "/proxy"
+
+[network_access]
+# Shopify serves the storefront and product photos.
+allowed_sources = []
+
+[metaobjects.app.editions_stockist]
+name = "Editions stockist"
+description = "A third-party retailer or store that carries tagged Derver Editions garments."
+display_name_field = "name"
+access.admin = "merchant_read_write"
+
+[metaobjects.app.editions_stockist.fields.name]
+name = "Stockist name"
+type = "single_line_text_field"
+required = true
+
+[webhooks]
+api_version = "2026-10"
+
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled"]
+uri = "/webhooks/app/uninstalled"

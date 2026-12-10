@@ -1,6 +1,16 @@
 # Derver Editions
 
-The Shopify theme at the repository root is for `derver-editions-dev.myshopify.com`. It opens with a full-width Editions banner and up to four featured products. Product pages use Shopify’s cart and checkout. The header wordmark links home, alongside Contact and the native Shopify Profile.
+Derver Editions connects garments sold by third-party stockists to a branded Shopify experience. Staff issue a QR tag for a specific product variant and stockist. Buyers scan the tag, sign in with Shopify, and claim a collectible in **My collection**. Buyers can request a printed card, and staff track those requests in a mailing queue.
+
+The [Shopify test storefront](https://derver-editions-dev.myshopify.com/) uses the Liquid theme at the repository root. The [Editions app](editions-app/README.md) runs on Cloudflare Workers with D1, Cloudflare’s SQLite database. It serves the embedded Shopify admin app, the storefront claim proxy, and the API for the My Collection customer-account extension.
+
+## What the app handles
+
+- **Tag issuance.** Staff choose an existing Shopify variant and an Editions stockist, download its QR tag, and see generated and redeemed counts.
+- **Collecting.** Each tag can be claimed once. The buyer sees the garment associated with the tag and can revisit the collectible from their Shopify account.
+- **Mailing.** The app stores the confirmed mailing address encrypted. Staff can mark a request as done and find it in the mailing archive.
+
+The storefront’s [How Editions works](https://derver-editions-dev.myshopify.com/?view=editions) page includes a sample QR. For the staff and buyer flow, see the [workflow tests](EDITIONS_WORKFLOW_TESTS.md).
 
 ## Preview the storefront
 
@@ -15,6 +25,8 @@ In the theme editor, **Editions banner** controls the image and copy. **Featured
 The banner’s **How Editions works** button opens the store-owner guide at `/?view=editions`. The header and guide link to **Claim** through the Editions app proxy. The guide’s sample QR opens a reusable walkthrough. In **Theme settings → Derver Editions**, paste the customer-facing **My collection** page URL once the app page is available. The collection link opens Shopify customer accounts until a direct URL is set.
 
 For GitHub sync, connect the branch with the theme folders at its root in **Online Store → Themes → Add theme → Connect from GitHub**.
+
+For the app, connect the same GitHub repo to **Workers & Pages → derver-editions-dev → Settings → Builds**. Use `editions-app/` as the root directory, `editions-app/**` as the build watch path, `npm run build` as the build command, and `npx wrangler deploy` as the deploy command. See the [app setup](editions-app/README.md) for the D1 schema and Shopify extension release.
 
 ## Brand Shopify customer accounts
 
@@ -31,13 +43,7 @@ npm install --prefix "$qa_dir" liquidjs@10.31.0 playwright@1.62.1
 NODE_PATH="$qa_dir/node_modules" node --test tests/theme.test.cjs
 ```
 
-## Local app and claim demo
-
-The local Shopify app in `editions-app/` records the Shopify variant and stockist selected for each new QR. It saves the claimed Blue Study edition to the buyer’s **My collection** and sends confirmed mailing requests to a private staff queue. Staff can mark a request as done and find it in **Mailing archive**. Start the dev-store app preview at step 6 in the local `SHOPIFY_DEV_SETUP.md`, then follow [the workflow tests](EDITIONS_WORKFLOW_TESTS.md).
-
-Open the local `index.html` to simulate sign-in, collect Blue Study and request a printed card with fictional details. Address fields stay in memory. Run `python3 mockup/package_theme.py` to rebuild its separate `derver-collectibles.zip`.
-
-The app, browser mockup, ZIP files, and dev-store guide are local companion files excluded from the theme branch. Earlier ALFIE work is preserved under `archive/`.
+Run `npm run typecheck` and `npm test` from `editions-app/` for the Worker and D1 integration checks. The integration test covers tag issuance, competing claims, mailing retries, and archiving using Shopify fixtures.
 
 ## Banner artwork
 

@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "derver-editions-dev",
+  "main": "./cloudflare/worker.ts",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "SHOPIFY_APP_URL": "https://derver-editions-dev.drvr-web.workers.dev",
+    "SHOPIFY_API_KEY": "e64798cbe9ea3c7b4ea918dfe258037d",
+    "SCOPES": "read_products,write_app_proxy,customer_read_customers"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "derver-editions-dev",
+      "database_id": "1663ed87-57ec-4c2b-b4dd-54c5ec4973ba",
+      "migrations_dir": "./cloudflare/migrations"
+    }
+  ]
+}
