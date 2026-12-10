@@ -6,6 +6,12 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
   "vars": {
     "SHOPIFY_APP_URL": "https://derver-editions-dev.drvr-web.workers.dev",
     "SHOPIFY_API_KEY": "e64798cbe9ea3c7b4ea918dfe258037d",

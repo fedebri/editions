@@ -26,7 +26,7 @@ The banner’s **How Editions works** button opens the store-owner guide at `/?v
 
 For GitHub sync, connect the branch with the theme folders at its root in **Online Store → Themes → Add theme → Connect from GitHub**.
 
-For the app, connect the same GitHub repo to **Workers & Pages → derver-editions-dev → Settings → Builds**. Use `editions-app/` as the root directory, `editions-app/**` as the build watch path, `npm run build` as the build command, and `npx wrangler deploy` as the deploy command. See the [app setup](editions-app/README.md) for the D1 schema and Shopify extension release.
+For the app, connect the same GitHub repo to **Workers & Pages → derver-editions-dev → Settings → Builds**. Once connected, open **Build configuration** and set the root directory to `editions-app`, the build command to `npm run build`, and the deploy command to `npx wrangler deploy`. Under **Build watch paths**, replace the default include path `*` with `editions-app/*` to trigger builds only for app changes. See the [app setup](editions-app/README.md) for the D1 schema and Shopify extension release.
 
 ## Brand Shopify customer accounts
 
