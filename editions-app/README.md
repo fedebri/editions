@@ -2,11 +2,13 @@
 
 The app runs on Cloudflare Workers with D1 (SQLite). It serves the embedded Shopify admin app, the storefront claim proxy, and the API for My collection. The Liquid storefront theme sits at the [repository root](../README.md).
 
-The [D1 schema](cloudflare/migrations/0001_editions.sql) defines Shopify sessions, card editions, garment tags, claims, and mailing requests. It seeds the Blue Study edition. Unique constraints enforce one claim per tag and one mailing request per claim, and the app encrypts mailing addresses before storing them.
+The [D1 migrations](cloudflare/migrations/) define Shopify sessions, card editions, garment tags, claims, and mailing requests. They seed the Blue Study edition. Unique constraints enforce one claim per tag and one mailing request per claim. The app encrypts mailing addresses before storing them.
+
+The extension and Worker use the same [destination rules](shared/collection.ts) for new requests. The country codes and required postal and region fields follow Google's [address metadata](https://github.com/google/libaddressinput/blob/master/common/src/main/java/com/google/i18n/addressinput/common/RegionDataConstants.java). Retrying the same address returns the original request. A different address produces a warning and leaves the confirmed destination intact.
 
 ## Verify the app
 
-Use Node 22.12 or later. Run these commands from `editions-app/`.
+Use Node 22.19.0 or later. Run these commands from `editions-app/`.
 
 ```sh
 npm ci
@@ -14,7 +16,7 @@ npm run typecheck
 npm test
 ```
 
-The test builds the Worker and exercises QR issuance, claims, mailing requests, and archiving against a fresh D1 database in Miniflare using Shopify fixtures.
+The tests build the Worker and exercise migrations, QR issuance and downloads, claims, mailing requests, archiving, and delayed uninstall events against a local D1 database in Miniflare using Shopify fixtures.
 
 For local Worker development, apply the schema with `npx wrangler d1 migrations apply derver-editions-dev --local --config wrangler.jsonc` and start `npm run dev`. Use an ignored `.dev.vars` file for any local credentials.
 
@@ -24,7 +26,7 @@ Sign in to Wrangler and Shopify CLI. The published Worker needs `SHOPIFY_API_SEC
 
 Set `APP_URL="https://derver-editions-dev.drvr-web.workers.dev"` in the ignored `.env.cloudflare` file. Shopify reads it while compiling the extension.
 
-Apply the D1 schema and build and release the app from `editions-app/`.
+Before deploying the Worker, apply all D1 migrations, including [0002](cloudflare/migrations/0002_sessions_and_mailing_queue.sql) for session timestamps and the mailing queue index. Run these commands from `editions-app/`.
 
 ```sh
 npx wrangler d1 migrations apply derver-editions-dev --remote --config wrangler.jsonc
@@ -36,6 +38,14 @@ rg -l -F 'https://derver-editions-dev.drvr-web.workers.dev' extensions/my-collec
 ```
 
 Open the embedded app in the dev store after the first deployment to establish the store session. Issue a new QR tag, claim it from a buyer account, submit a fictional mailing address, and mark the request done in Admin. Check that the same request appears in the archive and the buyer sees **Mailing completed**.
+
+## Keep printed tags working
+
+New tags encode `TAG_ORIGIN/t/<code>`. Keep that HTTPS origin routed to the Worker for the lifetime of the printed tags. The Worker looks up the tag’s shop and redirects to its current [Shopify app proxy](https://shopify.dev/docs/apps/build/online-store/app-proxies). The downloaded PNG uses the same signed image as the preview.
+
+If you change the proxy path in Shopify Admin, update `SHOPIFY_APP_PROXY_PATH` in [wrangler.jsonc](wrangler.jsonc) and **Theme settings → Derver Editions → Claim app proxy path** to match. Both default to `/apps/derver-cards`. Older tags link directly to that Shopify path. Keep it working for those tags or arrange forwarding before changing it.
+
+The stockist picker caches a nonempty list for up to 30 seconds per Worker instance. Reload after that interval to see a new entry. The app checks the selected variant and stockist with Shopify each time you issue a tag.
 
 ## Preview the storefront
 
@@ -59,13 +69,13 @@ Open **Settings → Checkout → Configurations → Edit** and select **Profile*
 
 ## Local checks
 
-Run Shopify Theme Check on the theme directories, or extract the ZIP into a temporary directory and run `shopify theme check --path <extracted-directory> --fail-level warning`. The browser fixtures use Node’s test runner with LiquidJS and Playwright installed in a temporary directory.
+Run Shopify Theme Check on the theme directories, or extract the ZIP into a temporary directory and run `shopify theme check --path <extracted-directory> --fail-level warning`. After installing the app dependencies above, run these browser checks from the repository root. They render the Liquid storefront and the My collection extension in Chromium with local Shopify fixtures.
 
 ```sh
 qa_dir=$(mktemp -d)
 npm install --prefix "$qa_dir" liquidjs@10.31.0 playwright@1.62.1
 "$qa_dir/node_modules/.bin/playwright" install chromium
-NODE_PATH="$qa_dir/node_modules" node --test tests/theme.test.cjs
+NODE_PATH="$qa_dir/node_modules" node --test tests/theme.test.cjs tests/collection.test.cjs
 ```
 
 ## Banner artwork

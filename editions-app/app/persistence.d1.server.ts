@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { Session } from "@shopify/shopify-api";
-import type { CollectionItem, MailingAddress } from "../shared/collection";
+import { mailingConflictMessage, type CollectionItem, type MailingAddress } from "../shared/collection";
 import type { GarmentDetails, Stockist } from "./catalog.server";
 import { ClaimError, seal, unseal, type Buyer } from "./claim-data.server";
 
@@ -28,9 +29,9 @@ export const sessionStorage: NonNullable<
 > = {
   async storeSession(session) {
     await db.prepare(`
-      INSERT INTO Session (id, shop, payload) VALUES (?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET shop = excluded.shop, payload = excluded.payload
-    `).bind(session.id, session.shop, JSON.stringify(session.toObject())).run();
+      INSERT INTO Session (id, shop, payload, storedAt) VALUES (?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET shop = excluded.shop, payload = excluded.payload, storedAt = excluded.storedAt
+    `).bind(session.id, session.shop, JSON.stringify(session.toObject()), Date.now()).run();
     return true;
   },
   async loadSession(id) {
@@ -54,8 +55,12 @@ export const sessionStorage: NonNullable<
   },
 };
 
-export async function deleteShopSessions(shop: string): Promise<void> {
-  await db.prepare("DELETE FROM Session WHERE shop = ?").bind(shop).run();
+export async function deleteShopSessions(shop: string, triggeredAt: number): Promise<void> {
+  await db.prepare("DELETE FROM Session WHERE shop = ? AND storedAt <= ?").bind(shop, triggeredAt).run();
+}
+
+export function shopForTag(digest: string) {
+  return db.prepare("SELECT shop FROM GarmentTag WHERE codeHash = ?").bind(digest).first<string>("shop");
 }
 
 export async function findTag(shop: string, key: { id: string } | { codeHash: string }) {
@@ -137,21 +142,24 @@ export async function collection({ shop, customerId }: Buyer): Promise<Collectio
 }
 
 export async function requestMailing({ shop, customerId }: Buyer, claimId: string, address: MailingAddress) {
-  // Retried submissions preserve the first confirmed address.
-  const [, selected] = await db.batch<{ id: string }>([
+  const id = randomUUID();
+  const [, selected] = await db.batch<{ id: string; addressBox: string }>([
     db.prepare(`
       INSERT INTO MailingRequest (id, claimId, addressBox, createdAt)
       SELECT ?, id, ?, ? FROM Claim WHERE id = ? AND shop = ? AND customerId = ?
       ON CONFLICT(claimId) DO NOTHING
-    `).bind(randomUUID(), seal(address, claimId), new Date().toISOString(), claimId, shop, customerId),
+    `).bind(id, seal(address, claimId), new Date().toISOString(), claimId, shop, customerId),
     db.prepare(`
-      SELECT m.id FROM MailingRequest m JOIN Claim c ON c.id = m.claimId
+      SELECT m.id, m.addressBox FROM MailingRequest m JOIN Claim c ON c.id = m.claimId
       WHERE m.claimId = ? AND c.shop = ? AND c.customerId = ?
     `).bind(claimId, shop, customerId),
   ]);
   const request = selected.results[0];
   if (!request) throw new ClaimError(404, "Card unavailable.");
-  return request;
+  if (request.id !== id && !isDeepStrictEqual(unseal(request.addressBox, claimId), address)) {
+    throw new ClaimError(409, mailingConflictMessage);
+  }
+  return { id: request.id };
 }
 
 export async function markMailingDone(shop: string, id: string): Promise<void> {
@@ -164,10 +172,12 @@ export async function markMailingDone(shop: string, id: string): Promise<void> {
 }
 
 export async function mailingQueue(shop: string, page: number, archive = false) {
+  // CROSS JOIN keeps SQLite on the ordered mailing index even before it has
+  // statistics for this single-merchant database. Filter the shop before LIMIT.
   const { results } = await db.prepare(`
     SELECT m.id, m.addressBox, m.claimId, m.createdAt, m.completedAt,
            e.fulfillmentSku AS cardSku, t.sku, t.stockistName
-    FROM MailingRequest m JOIN Claim c ON c.id = m.claimId
+    FROM MailingRequest m CROSS JOIN Claim c ON c.id = m.claimId
     JOIN GarmentTag t ON t.id = c.tagId JOIN CardEdition e ON e.id = t.editionId
     WHERE c.shop = ? AND m.completedAt IS ${archive ? "NOT NULL" : "NULL"}
     ORDER BY ${archive ? "m.completedAt DESC, m.id DESC" : "m.createdAt ASC, m.id ASC"}

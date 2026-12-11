@@ -1,0 +1,13 @@
+{%- liquid
+  assign path = '/apps/derver-cards'
+  assign parts = settings.claim_proxy_path | strip | split: '/'
+  assign prefix = parts[1]
+  assign subpath = parts[2]
+  case prefix
+    when 'apps', 'a', 'tools', 'community'
+      if subpath != blank and subpath.size <= 30 and subpath != '.' and subpath != '..'
+        assign path = '/' | append: prefix | append: '/' | append: subpath
+      endif
+  endcase
+  echo path
+-%}

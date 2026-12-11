@@ -1,0 +1,25 @@
+{% comment %}Shopify resolves each combination, including variants beyond the Liquid variants limit.{% endcomment %}
+{%- capture selection -%}
+  {%- for option in product.options_with_values -%}
+    {%- assign current = option.values | where: 'selected', true | first -%}
+    {{- current.id -}}{% unless forloop.last %},{% endunless %}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- assign selected_ids = selection | split: ',' -%}
+{% for option in product.options_with_values %}
+  <fieldset class="product-options">
+    <legend>{{ option.name | escape }}</legend>
+    {% for value in option.values %}
+      {%- capture ids -%}
+        {%- for id in selected_ids -%}
+          {%- if forloop.index == option.position -%}{{ value.id }}{%- else -%}{{ id }}{%- endif -%}
+          {%- unless forloop.last -%},{%- endunless -%}
+        {%- endfor -%}
+      {%- endcapture -%}
+      {%- assign option_url = value.product_url | default: product.url | split: '?' | first -%}
+      <a href="{{ option_url | escape }}?option_values={{ ids | escape }}"{% if value.selected %} aria-current="true"{% endif %}>
+        {{ value.name | escape }}{% unless value.available %} · Unavailable{% endunless %}
+      </a>
+    {% endfor %}
+  </fieldset>
+{% endfor %}

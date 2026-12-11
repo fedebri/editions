@@ -14,6 +14,8 @@
   },
   "vars": {
     "SHOPIFY_APP_URL": "https://derver-editions-dev.drvr-web.workers.dev",
+    "TAG_ORIGIN": "https://derver-editions-dev.drvr-web.workers.dev",
+    "SHOPIFY_APP_PROXY_PATH": "/apps/derver-cards",
     "SHOPIFY_API_KEY": "e64798cbe9ea3c7b4ea918dfe258037d",
     "SCOPES": "read_products,write_app_proxy,customer_read_customers"
   },

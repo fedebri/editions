@@ -1,15 +1,35 @@
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Outlet, useLoaderData, useRouteError } from "react-router";
+import type { HeadersFunction, LoaderFunctionArgs, ShouldRevalidateFunction } from "react-router";
+import { data, Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
-import { authenticate } from "../shopify.server";
+import { listStockists } from "../catalog.server";
+import { ClaimError, tagCounts } from "../editions.server";
+import { authenticateStaff } from "../shopify.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const { admin, session } = await authenticateStaff(request);
+  const [counts, catalog] = await Promise.all([
+    tagCounts(session.shop),
+    listStockists(admin, session.shop)
+      .then(stockists => ({ stockists, stockistError: null }))
+      .catch((error: unknown) => {
+        if (!(error instanceof ClaimError)) throw error;
+        return { stockists: [], stockistError: error.message };
+      }),
+  ]);
+  return data({ apiKey: process.env.SHOPIFY_API_KEY || "", counts, ...catalog }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+};
 
-  // eslint-disable-next-line no-undef
-  return { apiKey: process.env.SHOPIFY_API_KEY || "" };
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl, nextUrl, formData, formMethod, defaultShouldRevalidate,
+}) => {
+  if (formData?.get("intent") === "complete-mailing") return false;
+  const paging = !formMethod && currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search && [...nextUrl.searchParams.keys()].every(key => key === "mailing" || key === "page");
+  return paging ? false : defaultShouldRevalidate;
 };
 
 export default function App() {

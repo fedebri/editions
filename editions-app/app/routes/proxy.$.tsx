@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { garmentDetailsByVariant, type GarmentDetails } from "../catalog.server";
 import { findTag } from "../persistence.d1.server";
-import { claimTag, ClaimError } from "../editions.server";
+import { claimTag, ClaimError, proxyPathPattern } from "../editions.server";
 import { authenticate } from "../shopify.server";
 import { codeHash, makeTicket, openTicket } from "../tag-tickets.server";
 
@@ -21,7 +21,7 @@ async function proxyContext(request: Request) {
     throw new Response("Store unavailable.", { status: 403, headers: privateHeaders });
   }
   const base = params.get("path_prefix")!;
-  if (!/^\/(apps|a|tools|community)\/[\w-]{1,30}$/.test(base)) throw new Response(null, { status: 400 });
+  if (!proxyPathPattern.test(base)) throw new Response(null, { status: 400 });
   const id = params.get("logged_in_customer_id");
   if (id && !/^[1-9]\d*$/.test(id)) throw new Response(null, { status: 400 });
   return { base, shop: session.shop, admin, liquid, customerId: id ? "gid://shopify/Customer/" + id : undefined };
@@ -123,7 +123,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return page(liquid, "Claim your card", <>
     <p>Add {tag.edition.title}, Edition {tag.edition.editionNumber}, for this garment to your collection.</p>
-    <form method="post" action={base + "/claim/"}>
+    <form method="post" action={base + "/claim"}>
       <input type="hidden" name="ticket" value={await makeTicket(shop, tag.id, customerId)} />
       <button className="button" type="submit">Add to my collection</button>
     </form>

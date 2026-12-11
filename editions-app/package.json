@@ -7,13 +7,11 @@
     "typecheck": "react-router typegen && tsc --noEmit && tsc -p extensions/my-collection/tsconfig.json",
     "test": "npm run build && node --import tsx --test tests/cloudflare.test.ts",
     "shopify": "shopify",
-    "build:cloudflare": "npm run build",
-    "preview:cloudflare": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false vite preview",
-    "test:cloudflare": "npm test"
+    "preview:cloudflare": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false vite preview"
   },
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.19.0"
   },
   "dependencies": {
     "@react-router/dev": "7.18.2",

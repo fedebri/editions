@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import * as v from "valibot";
-import { addressSchema, type MailingAddress } from "../shared/collection";
+import { storedAddressSchema, type MailingAddress } from "../shared/collection";
 
 export class ClaimError extends Error {
   constructor(public status: number, message: string, options?: ErrorOptions) {
@@ -35,5 +35,6 @@ export function unseal(box: string, claimId: string): MailingAddress {
   const cipher = createDecipheriv("aes-256-gcm", addressKey(), bytes.subarray(0, 12));
   cipher.setAAD(Buffer.from(claimId));
   cipher.setAuthTag(bytes.subarray(12, 28));
-  return v.parse(addressSchema, JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8")));
+  const json = Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8");
+  return v.parse(storedAddressSchema, JSON.parse(json));
 }

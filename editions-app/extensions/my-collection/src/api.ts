@@ -1,8 +1,10 @@
 import type { Api } from "@shopify/ui-extensions/customer-account.page.render";
-import type { MailingAddress } from "../../../shared/collection";
+import { mailingConflictMessage, type MailingAddress } from "../../../shared/collection";
 
 declare const shopify: Api;
 declare const process: { env: { APP_URL?: string } };
+
+export class MailingConflict extends Error {}
 
 export async function collectionApi<T>(body?: { claimId: string; address: MailingAddress }): Promise<T> {
   const appUrl = process.env.APP_URL;
@@ -15,6 +17,9 @@ export async function collectionApi<T>(body?: { claimId: string; address: Mailin
     headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body && JSON.stringify(body), signal: AbortSignal.timeout(12000),
   });
+  if (response.status === 409 && body) {
+    throw new MailingConflict(mailingConflictMessage);
+  }
   if (!response.ok) throw new Error(response.status === 403 || response.status === 401
     ? "Sign in again to access your collection." : "The request could not be completed. Please try again.");
   return response.json();

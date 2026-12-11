@@ -23,11 +23,14 @@ const shopify = shopifyApp({
     : {}),
 });
 
-export default shopify;
-export const apiVersion = ApiVersion.October26;
 export const addDocumentResponseHeaders = shopify.addDocumentResponseHeaders;
 export const authenticate = shopify.authenticate;
-export const unauthenticated = shopify.unauthenticated;
 export const login = shopify.login;
-export const registerWebhooks = shopify.registerWebhooks;
-export { sessionStorage };
+
+export async function authenticateStaff(request: Request) {
+  const context = await authenticate.admin(request);
+  if (!/^[1-9]\d*$/.test(context.sessionToken.sub)) {
+    throw new Response("Staff access required.", { status: 403, headers: { "Cache-Control": "private, no-store" } });
+  }
+  return context;
+}

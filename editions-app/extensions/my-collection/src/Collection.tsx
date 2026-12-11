@@ -3,7 +3,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { safeParse } from "valibot";
 import { addressSchema, formattedAddress, type CollectionItem, type MailingAddress } from "../../../shared/collection";
-import { collectionApi, emptyAddress, savedAddress } from "./api";
+import { collectionApi, emptyAddress, MailingConflict, savedAddress } from "./api";
 
 export default function mount() { render(<Collection />, document.body); }
 
@@ -59,13 +59,19 @@ function Collection() {
   async function confirm() {
     if (!selected || sending) return;
     setSending(true); setError("");
+    let warning = "";
     try {
       await collectionApi({ claimId: selected.id, address });
-      setCards(previous => previous?.map(card => card.id === selected.id ? { ...card, mailingRequested: true } : card));
-      backToCollection();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Please try again.");
+      if (!(failure instanceof MailingConflict)) {
+        setError(failure instanceof Error ? failure.message : "Please try again.");
+        return;
+      }
+      warning = failure.message;
     } finally { setSending(false); }
+    setCards(previous => previous?.map(card => card.id === selected.id ? { ...card, mailingRequested: true } : card));
+    backToCollection();
+    setError(warning);
   }
 
   return <s-page heading="My collection"><s-stack gap="base">

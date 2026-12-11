@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { useState } from "react";
-import { data, Link, useFetcher, useLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import QRCode from "qrcode";
+import { data, Link, useFetcher, useLoaderData, useRouteLoaderData, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
-import { listStockists, stockistIdSchema, tagCatalogSelection, variantIdSchema } from "../catalog.server";
-import { ClaimError, issueTag, mailingQueue, markMailingDone, tagCounts } from "../editions.server";
-import { authenticate } from "../shopify.server";
+import { stockistIdSchema, tagCatalogSelection, variantIdSchema } from "../catalog.server";
+import { ClaimError, issueTag, mailingQueue, markMailingDone } from "../editions.server";
+import { authenticateStaff } from "../shopify.server";
+import type { loader as appLoader } from "./app";
 import { skuSelection } from "../sku-selection";
 import { formattedAddress } from "../../shared/collection";
 
@@ -14,37 +14,21 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 const uuid = v.pipe(v.string(), v.uuid());
 const tagInput = v.object({ issueId: uuid, variantId: variantIdSchema, stockistId: stockistIdSchema });
 
-async function authenticateStaff(request: Request) {
-  const context = await authenticate.admin(request);
-  if (!/^[1-9]\d*$/.test(context.sessionToken.sub)) {
-    throw new Response("Staff access required.", { status: 403, headers: privateHeaders });
-  }
-  return context;
-}
-
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { admin, session } = await authenticateStaff(request);
+  const { session } = await authenticateStaff(request);
   const params = new URL(request.url).searchParams;
   const index = Number(params.get("page") || "0");
   if (!Number.isInteger(index) || index < 0 || index > 1000000) throw new Response(null, { status: 400 });
   const archive = params.get("mailing") === "archive";
 
-  const [counts, queue, catalog] = await Promise.all([
-    tagCounts(session.shop),
-    mailingQueue(session.shop, index, archive),
-    listStockists(admin).then(stockists => ({ stockists, stockistError: null })).catch((error: unknown) => {
-      if (!(error instanceof ClaimError)) throw error;
-      return { stockists: [], stockistError: error.message };
-    }),
-  ]);
-
-  return data({ issueId: randomUUID(), index, archive, counts, ...queue, ...catalog }, { headers: privateHeaders });
+  const queue = await mailingQueue(session.shop, index, archive);
+  return data({ issueId: randomUUID(), index, archive, ...queue }, { headers: privateHeaders });
 }
 
 type AdminResult =
   | { error: string }
   | { completed: true }
-  | { tag: { url: string; image: string; sku: string; stockist: string } };
+  | { tag: { url: string; image: string; proof: string; sku: string; stockist: string } };
 
 export async function action({ request }: ActionFunctionArgs) {
   const { admin, session } = await authenticateStaff(request);
@@ -69,12 +53,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
     const { issueId, variantId, stockistId } = selection.output;
     const { garment, stockist } = await tagCatalogSelection(admin, variantId, stockistId);
-    const code = await issueTag(session.shop, issueId, garment, stockist);
-    const url = `https://${session.shop}/apps/derver-cards/t/${code}`;
-    return respond({ tag: {
-      url, image: await QRCode.toDataURL(url, { width: 360, margin: 4 }),
-      sku: garment.sku, stockist: stockist.displayName,
-    } });
+    const tag = await issueTag(session.shop, issueId, garment, stockist);
+    return respond({ tag: { ...tag, sku: garment.sku, stockist: stockist.displayName } });
   } catch (error) {
     if (error instanceof ClaimError) return respond({ error: error.message }, error.status);
     throw error;
@@ -82,7 +62,8 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function EditionsAdmin() {
-  const { issueId, items, hasNext, index, archive, counts, stockists, stockistError } = useLoaderData<typeof loader>();
+  const { counts, stockists, stockistError } = useRouteLoaderData<typeof appLoader>("routes/app")!;
+  const { issueId, items, hasNext, index, archive } = useLoaderData<typeof loader>();
   const issuer = useFetcher<typeof action>();
   const mailing = useFetcher<typeof action>();
   const shopify = useAppBridge();
@@ -137,7 +118,7 @@ export default function EditionsAdmin() {
             </select>
           </label>
           {stockistError && <p role="alert">{stockistError}</p>}
-          {stockists.length === 0 && <p>Add an Editions stockist entry in Shopify Admin under Content → Metaobjects, then reload this page.</p>}
+          {!stockistError && stockists.length === 0 && <p>Add an Editions stockist entry in Shopify Admin under Content → Metaobjects, then reload this page.</p>}
           <button type="submit" disabled={!selected || stockists.length === 0 || issuer.state !== "idle"}>
             Generate garment tag
           </button>
@@ -147,7 +128,14 @@ export default function EditionsAdmin() {
       {tag && <div>
         <p>{tag.sku} · {tag.stockist}</p>
         <img src={tag.image} width="240" height="240" alt={`Blue Study claim QR for ${tag.sku}`} />
-        <p><a download="derver-blue-study.png" href={tag.image}>Download QR</a> · <a target="_blank" rel="noreferrer" href={tag.url}>Open claim page</a></p>
+        <s-stack direction="inline" gap="base" alignItems="center">
+          <form method="post" action="/qr-download" target="_blank" rel="noopener noreferrer">
+            <input type="hidden" name="image" value={tag.image} />
+            <input type="hidden" name="proof" value={tag.proof} />
+            <button type="submit">Download QR</button>
+          </form>
+          <a target="_blank" rel="noreferrer" href={tag.url}>Open claim page</a>
+        </s-stack>
       </div>}
     </s-section>
     <s-section heading={archive ? "Mailing archive" : "Mailing requests"}>

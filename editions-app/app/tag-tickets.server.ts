@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import * as v from "valibot";
 
@@ -14,6 +14,15 @@ export function printCode(shop: string, issueId: string): string {
 
 export function codeHash(code: string): string {
   return createHash("sha256").update(code).digest("hex");
+}
+
+// The attachment endpoint returns only the exact PNG generated for the staff preview.
+export function previewProof(image: string): string {
+  return createHmac("sha256", key("derver/qr-preview/v1")).update(image).digest("base64url");
+}
+
+export function verifyPreview(image: string, proof: string): boolean {
+  return /^[\w-]{43}$/.test(proof) && timingSafeEqual(Buffer.from(proof), Buffer.from(previewProof(image)));
 }
 
 // The long-lived printed code stays out of the sign-in link. A claim form is

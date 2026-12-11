@@ -3,15 +3,10 @@ import { authenticate } from "../shopify.server";
 import { deleteShopSessions } from "../persistence.d1.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, session, topic } = await authenticate.webhook(request);
-
-  console.log(`Received ${topic} webhook for ${shop}`);
-
-  // Webhook requests can trigger multiple times and after an app has already been uninstalled.
-  // If this webhook already ran, the session may have been deleted previously.
-  if (session) {
-    await deleteShopSessions(shop);
-  }
-
+  const { shop, topic, triggeredAt } = await authenticate.webhook(request);
+  const cutoff = Date.parse(triggeredAt ?? "");
+  if (topic !== "APP_UNINSTALLED" || !Number.isFinite(cutoff)) return new Response(null, { status: 400 });
+  // A delayed delivery must not remove credentials established by a later installation.
+  await deleteShopSessions(shop, cutoff);
   return new Response();
 };

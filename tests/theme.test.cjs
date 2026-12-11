@@ -201,6 +201,15 @@ test("The banner opens the merchant guide and collectors can access their accoun
   }
 });
 
+test("Claim links and the sample QR follow a customized app proxy", async t => {
+  const page = await fixturePage(t);
+  await show(page, "/?view=editions", "index.editions", { settings: { claim_proxy_path: "/tools/editions/" } });
+  assert.equal(await page.locator(".site-nav a").first().getAttribute("href"), "/tools/editions");
+  assert.equal(await page.getByRole("link", { name: "Claim an edition" }).getAttribute("href"), "/tools/editions");
+  assert.equal(await page.getByRole("link", { name: "Open sample claim" }).getAttribute("href"), "/tools/editions/sample");
+  assert.equal(await page.getByAltText("Sample claim QR code").getAttribute("src"), "/tools/editions/sample-qr.png");
+});
+
 test("The homepage accepts a selected assortment and a merchant banner image", async t => {
   const page = await fixturePage(t);
   await show(page, "/", "index", {
@@ -261,6 +270,58 @@ test("Product options update price and media and submit the selected variant to 
   const values = new URLSearchParams((await posted).postData());
   assert.equal(values.get("id"), "402");
   assert.equal(values.get("quantity"), "2");
+});
+
+test("A sold-out deep link keeps the requested size until the buyer changes it", async t => {
+  const page = await fixturePage(t);
+  await show(page, jacket.url + "?variant=403", "product", {
+    product: { ...jacket, featured_image: image, selected_or_first_available_variant: variants[2] },
+  });
+  const select = page.getByLabel("Variant");
+  assert.equal(await select.inputValue(), "403");
+  assert.ok(await page.getByRole("button", { name: "Sold out" }).isDisabled());
+  await select.selectOption("402");
+  assert.ok(await page.getByRole("button", { name: "Add to cart" }).isEnabled());
+  assert.equal(await page.locator("#ProductPrice").innerText(), "$160.00");
+  assert.equal(await page.locator("form").evaluate(form => new FormData(form).get("id")), "402");
+});
+
+test("Option links preserve variants beyond 250 and block unavailable combinations", async t => {
+  const page = await fixturePage(t);
+  const many = Array.from({ length: 251 }, (_, i) => ({ ...variants[0], id: i + 1 }));
+  function product(color, size, selected) {
+    return {
+      ...jacket, variants_count: many.length, variants: many.slice(0, 250),
+      selected_or_first_available_variant: selected,
+      options_with_values: [
+        { name: "Color", position: 1, values: [
+          { id: 51, name: "Ink", selected: color === 51, available: true },
+          { id: 52, name: "Sand", selected: color === 52, available: true },
+        ] },
+        { name: "Size", position: 2, values: [
+          { id: 61, name: "S", selected: size === 61, available: true },
+          { id: 62, name: "M", selected: size === 62, available: color === 51 },
+        ] },
+      ],
+    };
+  }
+  const renderVariant = (ids, data) => page.route(host + jacket.url + "?option_values=" + ids, async route => {
+    await route.fulfill({ contentType: "text/html", body: await renderPage("product", { product: data }) });
+  });
+  await renderVariant("52,62", product(52, 62, null));
+  await renderVariant("52,61", product(52, 61, many[0]));
+  await show(page, jacket.url + "?variant=251", "product", { product: product(51, 62, many[250]) });
+  const id = page.locator('form input[name="id"]');
+  assert.equal(await id.inputValue(), "251");
+  assert.equal(await page.getByRole("link", { name: "Sand" }).getAttribute("href"), jacket.url + "?option_values=52,62");
+  await page.getByRole("link", { name: "Sand" }).click();
+  await page.waitForURL(host + jacket.url + "?option_values=52,62");
+  assert.equal(await id.count(), 0);
+  assert.ok(await page.getByRole("button", { name: "Unavailable" }).isDisabled());
+  await page.getByRole("link", { name: "S", exact: true }).click();
+  await page.waitForURL(host + jacket.url + "?option_values=52,61");
+  assert.equal(await id.inputValue(), "1");
+  assert.ok(await page.getByRole("button", { name: "Add to cart" }).isEnabled());
 });
 
 test("Single-variant products submit their hidden ID and sold-out products offer no purchase form", async t => {

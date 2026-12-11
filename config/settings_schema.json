@@ -3,6 +3,13 @@
     "name": "Derver Editions",
     "settings": [
       {
+        "type": "text",
+        "id": "claim_proxy_path",
+        "label": "Claim app proxy path",
+        "default": "/apps/derver-cards",
+        "info": "Match the App Proxy URL in Shopify Admin and the Worker’s SHOPIFY_APP_PROXY_PATH."
+      },
+      {
         "type": "url",
         "id": "collection_url",
         "label": "My collection page URL",

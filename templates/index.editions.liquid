@@ -1,3 +1,4 @@
+{%- capture claim_path -%}{% render 'claim-path' %}{%- endcapture -%}
 <article class="shell page-spacing editions-guide">
   <header class="editions-guide__intro">
     <div>
@@ -47,17 +48,17 @@
     <div class="editions-guide__sample">
       {% comment %}The app proxy generates this QR for the active shop.{% endcomment %}
       {% # theme-check-disable RemoteAsset %}
-      <img src="/apps/derver-cards/sample-qr.png" width="160" height="160" loading="lazy" alt="Sample claim QR code">
+      <img src="{{ claim_path | escape }}/sample-qr.png" width="160" height="160" loading="lazy" alt="Sample claim QR code">
       {% # theme-check-enable RemoteAsset %}
       <div>
         <p>Scan the QR with your phone to try collecting Blue Study.</p>
-        <a href="/apps/derver-cards/sample">Open sample claim</a>
+        <a href="{{ claim_path | escape }}/sample">Open sample claim</a>
       </div>
     </div>
   </section>
 
   <div class="editions-guide__collection">
-    <a class="button" href="/apps/derver-cards">Claim an edition <span aria-hidden="true">→</span></a>
+    <a class="button" href="{{ claim_path | escape }}">Claim an edition <span aria-hidden="true">→</span></a>
     {% render 'collection-home' %}
   </div>
 </article>

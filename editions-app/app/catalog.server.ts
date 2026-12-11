@@ -1,6 +1,6 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import * as v from "valibot";
-import { ClaimError } from "./editions.server";
+import { ClaimError } from "./claim-data.server";
 
 const stockistType = "$app:editions_stockist";
 const stockistFields = "id displayName";
@@ -58,7 +58,11 @@ async function catalogQuery<Schema extends v.BaseSchema<unknown, unknown, v.Base
   }
 }
 
-export async function listStockists(admin: AdminApiContext): Promise<Stockist[]> {
+// Keep only the last successful list in this single-merchant Worker isolate.
+let catalog: { shop: string; expiresAt: number; stockists: Stockist[] } | undefined;
+
+export async function listStockists(admin: AdminApiContext, shop: string): Promise<Stockist[]> {
+  if (catalog?.shop === shop && catalog.expiresAt > Date.now()) return catalog.stockists;
   const stockists: Stockist[] = [];
   const signal = AbortSignal.timeout(10000);
   let after: string | null = null;
@@ -78,6 +82,7 @@ export async function listStockists(admin: AdminApiContext): Promise<Stockist[]>
     }
     after = next;
   } while (after);
+  if (stockists.length) catalog = { shop, expiresAt: Date.now() + 30_000, stockists };
   return stockists;
 }
 

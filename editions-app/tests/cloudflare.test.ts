@@ -1,15 +1,22 @@
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { glob, readFile } from "node:fs/promises";
+import { glob, readdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as WorkerResponse } from "miniflare";
+import { UNSAFE_decodeViaTurboStream as decodeStream } from "react-router";
+import * as v from "valibot";
+import { stockistIdSchema } from "../app/catalog.server";
+import { seal } from "../app/claim-data.server";
 import { skuSelection } from "../app/sku-selection";
+import { addressSchema, mailingConflictMessage, storedAddressSchema } from "../shared/collection";
 
 const shop = "editions-fixture.myshopify.com";
 const otherShop = "second-fixture.myshopify.com";
 const appUrl = "https://editions.example.invalid";
+const tagOrigin = "https://tags.example.invalid";
+const proxyPrefix = "/tools/editions";
 const appKey = "fixture-client";
 const secret = randomBytes(32).toString("hex");
 const userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -22,6 +29,22 @@ const variant = {
 };
 const address = { recipient: "Test Recipient", street: "1 Example Street", apartment: "",
   city: "Paris", region: "", postalCode: "75001", countryCode: "FR" };
+
+test("the catalog and address rules work outside the Worker runtime", () => {
+  assert.ok(v.is(stockistIdSchema, stockist.id));
+  assert.ok(!v.is(stockistIdSchema, variant.id));
+  for (const countryCode of ["EU", "UN", "EZ", "ZZ", "XX"]) {
+    assert.ok(!v.is(addressSchema, { ...address, countryCode }));
+  }
+  for (const countryCode of ["ES", "CH", "NL", "FR", "CA"]) {
+    const incomplete = { ...address, countryCode, postalCode: "", region: "Example" };
+    assert.ok(!v.is(addressSchema, incomplete));
+    assert.ok(v.is(storedAddressSchema, incomplete));
+  }
+  assert.ok(!v.is(addressSchema, { ...address, countryCode: "US" }));
+  assert.ok(v.is(addressSchema, { ...address, countryCode: "AE", postalCode: "", region: "Dubai" }));
+  assert.equal(v.parse(addressSchema, { ...address, countryCode: " ch ", postalCode: "8001" }).countryCode, "CH");
+});
 
 test("the product picker selects one SKU and labels products with a default variant", () => {
   const product = {
@@ -47,6 +70,8 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   for await (const path of glob("assets/**/*.js", { cwd: modulesRoot })) {
     modules.push({ type: "ESModule", path: resolve(modulesRoot, path) });
   }
+  const mailingKey = randomBytes(32).toString("base64");
+  let stockistQueries = 0;
   const worker = new Miniflare(convertV4MiniflareOptions({
     modules,
     modulesRoot,
@@ -55,12 +80,14 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     d1Databases: { DB: "fixture" },
     bindings: {
       SHOPIFY_APP_URL: appUrl, SHOPIFY_API_KEY: appKey, SHOPIFY_API_SECRET: secret,
-      DERVER_MAILING_KEY: randomBytes(32).toString("base64"), SCOPES: scopes,
+      DERVER_MAILING_KEY: mailingKey, SCOPES: scopes,
+      TAG_ORIGIN: tagOrigin, SHOPIFY_APP_PROXY_PATH: proxyPrefix,
     },
     async outboundService(request) {
       assert.match(request.url, /https:\/\/(?:editions-fixture|second-fixture)\.myshopify\.com\/admin\/api\/2026-10\/graphql\.json$/);
       const { query } = await request.json() as { query: string };
       assert.match(query, /query EditionsTagSelection|query EditionsStockists/);
+      if (query.includes("query EditionsStockists")) stockistQueries++;
       return WorkerResponse.json({ data: {
         productVariant: variant, metaobjects: { nodes: [stockist], pageInfo: { hasNextPage: false, endCursor: null } },
       } });
@@ -68,8 +95,15 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   }));
   t.after(() => worker.dispose());
   const db = await worker.getD1Database("DB");
-  const migration = await readFile("cloudflare/migrations/0001_editions.sql", "utf8");
-  await db.batch(migration.split(";").filter(statement => statement.trim()).map(statement => db.prepare(statement)));
+  const migrations = (await readdir("cloudflare/migrations")).filter(name => name.endsWith(".sql")).sort();
+  for (const name of migrations) {
+    const migration = await readFile("cloudflare/migrations/" + name, "utf8");
+    await db.batch(migration.split(";").filter(statement => statement.trim()).map(statement => db.prepare(statement)));
+    if (name === "0001_editions.sql") {
+      await db.prepare("INSERT INTO Session (id, shop, payload) VALUES ('legacy', 'legacy', '{}')").run();
+    }
+  }
+  assert.equal(await db.prepare("SELECT storedAt FROM Session WHERE id = 'legacy'").first("storedAt"), 0);
   await db.batch([shop, otherShop].map(tenant => {
     const id = "offline_" + tenant;
     return db.prepare("INSERT INTO Session (id, shop, payload) VALUES (?, ?, ?)").bind(id, tenant, JSON.stringify({
@@ -85,17 +119,24 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     return token.sign(Buffer.from(secret));
   };
 
-  async function staff(form?: Record<string, string>, tenant = shop, archive = false) {
+  async function staff(form?: Record<string, string>, tenant = shop, archive = false, page = 0) {
     const token = await jwt("https://" + tenant, "301", "https://" + tenant + "/admin");
-    return worker.dispatchFetch(appUrl + "/app.data" + (form ? "?index" : archive ? "?mailing=archive" : ""), {
+    const params = new URLSearchParams({ mailing: archive ? "archive" : "pending", page: String(page) });
+    return worker.dispatchFetch(appUrl + "/app.data?" + (form ? "index" : params), {
       redirect: "manual", method: form ? "POST" : "GET",
       headers: { Authorization: "Bearer " + token, "User-Agent": userAgent }, body: form && new URLSearchParams(form),
     });
   }
 
+  // React Router serializes references separately from their display order.
+  async function staffData(response: Awaited<ReturnType<typeof staff>>) {
+    const stream = new Response(await response.arrayBuffer()).body!;
+    return (await decodeStream(stream, globalThis)).value;
+  }
+
   function proxy(path: string, buyer = "", ticket?: string) {
     const params = new URLSearchParams({ shop, logged_in_customer_id: buyer,
-      path_prefix: "/apps/derver-cards", timestamp: String(Math.floor(Date.now() / 1000)) });
+      path_prefix: proxyPrefix, timestamp: String(Math.floor(Date.now() / 1000)) });
     params.sort();
     const fields = Array.from(params, ([key, value]) => key + "=" + value).join("");
     params.set("signature", createHmac("sha256", secret).update(fields).digest("hex"));
@@ -120,12 +161,37 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const [issued, reissued] = await Promise.all([staff(issueForm), staff(issueForm)]);
   assert.equal(issued.status, 200);
   assert.equal(reissued.status, 200);
-  const issuedBody = await issued.text();
-  const qrPath = /\/apps\/derver-cards\/(t\/[\w-]{43})/.exec(issuedBody)?.[1];
-  assert.ok(qrPath);
-  assert.match(issuedBody, /data:image\/png;base64,/);
+  const { data: { tag } } = await staffData(issued) as {
+    data: { tag: { url: string; image: string; proof: string } };
+  };
+  const printedUrl = new URL(tag.url);
+  assert.equal(printedUrl.origin, tagOrigin);
+  const qrPath = printedUrl.pathname.slice(1);
+  assert.match(qrPath, /^t\/[\w-]{43}$/);
+  const scan = await worker.dispatchFetch(printedUrl.href, { redirect: "manual" });
+  assert.equal(scan.status, 302);
+  assert.equal(scan.headers.get("location"), `https://${shop}${proxyPrefix}/${qrPath}`);
+  assert.match(scan.headers.get("cache-control") ?? "", /no-store/);
+  assert.equal((await worker.dispatchFetch(tagOrigin + "/t/unknown")).status, 404);
+  const preview = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(tag.image)?.[1];
+  assert.ok(preview);
   assert.ok((await reissued.text()).includes(qrPath));
   assert.equal(await db.prepare("SELECT COUNT(*) AS count FROM GarmentTag").first("count"), 1);
+
+  const { image, proof } = tag;
+  const download = (fields: Record<string, string>) => worker.dispatchFetch(appUrl + "/qr-download", {
+    method: "POST", body: new URLSearchParams(fields),
+  });
+  const png = await download({ image, proof });
+  assert.equal(png.status, 200);
+  assert.equal(png.headers.get("content-type"), "image/png");
+  assert.equal(png.headers.get("content-disposition"), 'attachment; filename="derver-blue-study.png"');
+  assert.match(png.headers.get("cache-control") ?? "", /no-store/);
+  assert.deepEqual(Buffer.from(await png.arrayBuffer()), Buffer.from(preview, "base64"));
+  assert.equal((await download({ image: image + "x", proof })).status, 404);
+  assert.equal((await download({ claimUrl: `https://${shop}/apps/derver-cards/${qrPath}` })).status, 200);
+  assert.equal((await download({ claimUrl: `https://${otherShop}/apps/derver-cards/${qrPath}` })).status, 404);
+  assert.equal((await download({ claimUrl: "https://example.invalid/" })).status, 404);
 
   const firstScan = await proxy(qrPath);
   assert.equal(firstScan.status, 200);
@@ -136,11 +202,12 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     const page = await response.text();
     assert.equal(response.status, 200);
     assert.match(page, /Fixture jacket/);
+    assert.ok(page.includes(`action="${proxyPrefix}/claim/"`));
     const ticket = /name="ticket" value="([^"]+)"/.exec(page)?.[1];
     assert.ok(ticket);
     return ticket;
   }));
-  const claims = await Promise.all(contenders.map((buyer, i) => proxy("claim", buyer, tickets[i])));
+  const claims = await Promise.all(contenders.map((buyer, i) => proxy("claim/", buyer, tickets[i])));
   assert.deepEqual(claims.map(response => response.status).sort(), [200, 409]);
   const winner = contenders[claims.findIndex(response => response.status === 200)];
   const loser = contenders.find(buyer => buyer !== winner)!;
@@ -155,16 +222,26 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const claimId = collection.cards[0].id;
   assert.equal((await account(loser, { claimId, address })).status, 404);
   assert.equal((await account(winner, { claimId, address }, otherShop)).status, 404);
+  assert.equal((await account(winner, { claimId, address: { ...address, countryCode: "EU" } })).status, 422);
+  assert.equal((await account(winner, { claimId, address: { ...address, countryCode: "CH", postalCode: "" } })).status, 422);
 
   const mailing = await Promise.all([account(winner, { claimId, address }), account(winner, { claimId, address })]);
   assert.deepEqual(mailing.map(response => response.status), [200, 200]);
   const [first, retried] = await Promise.all(mailing.map(async response => await response.json() as { id: string }));
   assert.deepEqual(first, retried);
-  assert.deepEqual(await (await account(winner, { claimId, address: { ...address, city: "Changed City" } })).json(), first);
+  assert.deepEqual(Object.keys(first), ["id"]);
+  const normalized = await account(winner, { claimId, address: { ...address, city: " Paris ", countryCode: "fr" } });
+  assert.deepEqual(await normalized.json(), first);
+  const changed = await account(winner, { claimId, address: { ...address, city: "Changed City" } });
+  assert.equal(changed.status, 409);
+  assert.deepEqual(await changed.json(), { error: mailingConflictMessage });
   const requests = await db.prepare("SELECT addressBox FROM MailingRequest").all<{ addressBox: string }>();
   assert.equal(requests.results.length, 1);
   assert.ok(!requests.results[0].addressBox.includes(address.street));
-  assert.match(await (await staff()).text(), /1 Example Street/);
+  const pending = await (await staff()).text();
+  assert.match(pending, /1 Example Street/);
+  assert.match(pending, /Paris/);
+  assert.doesNotMatch(pending, /Changed City/);
 
   const completion = { intent: "complete-mailing", requestId: first.id };
   assert.equal((await staff(completion, otherShop)).status, 404);
@@ -178,4 +255,70 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   assert.equal(archive.status, 200);
   assert.match(await archive.text(), /1 Example Street/);
   assert.match(await (await account(winner)).text(), /"mailingCompleted":true/);
+  assert.equal(stockistQueries, 1);
+  await staff(undefined, otherShop);
+  assert.equal(stockistQueries, 2);
+
+  await t.test("mailing pages filter by shop before pagination and read earlier addresses", async () => {
+    const originalKey = process.env.DERVER_MAILING_KEY;
+    process.env.DERVER_MAILING_KEY = mailingKey;
+    try {
+      const stamp = "2026-01-01T00:00:00.000Z";
+      const rows = Array.from({ length: 22 }, (_, i) => {
+        const id = "row-" + String(i).padStart(2, "0");
+        const tenant = i === 0 ? otherShop : shop;
+        const box = seal({ ...address, recipient: "Recipient " + id, countryCode: "CH", postalCode: "" }, id);
+        return [
+          db.prepare(`INSERT INTO GarmentTag (id, shop, codeHash, variantId, sku, editionId)
+                      VALUES (?, ?, ?, ?, ?, 'blue-study')`).bind(id, tenant, id, variant.id, variant.sku),
+          db.prepare("INSERT INTO Claim (id, shop, customerId, tagId, createdAt) VALUES (?, ?, ?, ?, ?)")
+            .bind(id, tenant, "fixture", id, stamp),
+          db.prepare("INSERT INTO MailingRequest (id, claimId, addressBox, createdAt) VALUES (?, ?, ?, ?)")
+            .bind(id, id, box, stamp),
+        ];
+      });
+      await db.batch(rows.flat());
+    } finally {
+      if (originalKey === undefined) delete process.env.DERVER_MAILING_KEY;
+      else process.env.DERVER_MAILING_KEY = originalKey;
+    }
+    async function queuePage(page: number) {
+      const routes = await staffData(await staff(undefined, shop, false, page)) as {
+        "routes/app._index": { data: { hasNext: boolean; items: { address: { recipient: string } }[] } };
+      };
+      return routes["routes/app._index"].data;
+    }
+    const firstPage = await queuePage(0);
+    const secondPage = await queuePage(1);
+    assert.equal(firstPage.hasNext, true);
+    assert.equal(secondPage.hasNext, false);
+    assert.deepEqual(firstPage.items.map(item => item.address.recipient),
+      Array.from({ length: 20 }, (_, i) => "Recipient row-" + String(i + 1).padStart(2, "0")));
+    assert.deepEqual(secondPage.items.map(item => item.address.recipient), ["Recipient row-21"]);
+  });
+
+  await t.test("uninstall retries preserve a newer installation and other shops", async () => {
+    const eventTime = Date.now() - 60000;
+    const body = JSON.stringify({ myshopify_domain: shop });
+    const headers = {
+      "X-Shopify-Topic": "app/uninstalled", "X-Shopify-Shop-Domain": shop,
+      "X-Shopify-API-Version": "2026-10", "X-Shopify-Webhook-Id": randomUUID(),
+      "X-Shopify-Triggered-At": new Date(eventTime).toISOString(),
+      "X-Shopify-Hmac-Sha256": createHmac("sha256", secret).update(body).digest("base64"),
+    };
+    const deliver = () => worker.dispatchFetch(appUrl + "/webhooks/app/uninstalled", { method: "POST", body, headers });
+    const saved = await db.prepare("SELECT payload FROM Session WHERE shop = ?").bind(shop).first<string>("payload");
+    assert.ok(saved);
+    assert.equal((await deliver()).status, 200);
+    const active = (tenant: string) => db.prepare("SELECT id FROM Session WHERE shop = ?").bind(tenant).first("id");
+    assert.equal(await active(shop), null);
+    await db.prepare("INSERT INTO Session (id, shop, payload, storedAt) VALUES (?, ?, ?, ?)")
+      .bind("offline_" + shop, shop, saved, eventTime + 1).run();
+    assert.equal((await deliver()).status, 200);
+    assert.ok(await active(shop));
+    assert.ok(await active(otherShop));
+    headers["X-Shopify-Triggered-At"] = "invalid";
+    assert.equal((await deliver()).status, 400);
+    assert.ok(await active(shop));
+  });
 });

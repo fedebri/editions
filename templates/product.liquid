@@ -1,7 +1,8 @@
 {%- liquid
   assign selected_variant = product.selected_or_first_available_variant
-  if product.available and selected_variant.available == false
-    assign selected_variant = product.first_available_variant
+  assign use_option_links = false
+  if product.variants_count > 250 or selected_variant == blank
+    assign use_option_links = true
   endif
   assign product_image = selected_variant.featured_image | default: product.featured_image
 -%}
@@ -22,20 +23,29 @@
   </div>
   <div class="product-detail__content">
     <h1>{{ product.title | escape }}</h1>
-    <div class="product-detail__price" aria-live="polite">
-      <s id="ProductComparePrice"{% unless selected_variant.compare_at_price > selected_variant.price %} hidden{% endunless %}>
-        {{ selected_variant.compare_at_price | money }}
-      </s>
-      <span id="ProductPrice">{{ selected_variant.price | money }}</span>
-    </div>
+    {% if selected_variant %}
+      <div class="product-detail__price" aria-live="polite">
+        <s id="ProductComparePrice"{% unless selected_variant.compare_at_price > selected_variant.price %} hidden{% endunless %}>
+          {{ selected_variant.compare_at_price | money }}
+        </s>
+        <span id="ProductPrice">{{ selected_variant.price | money }}</span>
+      </div>
+    {% else %}
+      <p class="muted">This combination is unavailable. Choose another option.</p>
+    {% endif %}
     {% if product.description != blank %}
       <div class="rte">{{ product.description }}</div>
     {% endif %}
     {% if product.available %}
       {% form 'product', product, class: 'form-stack' %}
         {{ form.errors | default_errors }}
-        {% if product.has_only_default_variant %}
-          <input type="hidden" name="id" value="{{ selected_variant.id }}">
+        {% if use_option_links %}
+          {% render 'product-options', product: product %}
+        {% endif %}
+        {% if product.has_only_default_variant or use_option_links %}
+          {% if selected_variant.available %}
+            <input type="hidden" name="id" value="{{ selected_variant.id }}">
+          {% endif %}
         {% else %}
           <label for="ProductVariant">Variant</label>
           <select id="ProductVariant" name="id" required>
@@ -56,10 +66,21 @@
               >{{ variant.title | escape }} · {{ variant.price | money | strip_html }}{% unless variant.available %} · Sold out{% endunless %}</option>
             {% endfor %}
           </select>
+          {% unless selected_variant.available %}
+            <noscript>
+              {% for variant in product.variants %}
+                {% if variant.available %}
+                  <a href="{{ variant.url | escape }}">{{ variant.title | escape }}</a>
+                {% endif %}
+              {% endfor %}
+            </noscript>
+          {% endunless %}
         {% endif %}
         <label for="ProductQuantity">Quantity</label>
         <input id="ProductQuantity" class="quantity" name="quantity" type="number" value="1" min="1" required>
-        <button class="button" type="submit" name="add">Add to cart</button>
+        <button class="button" type="submit" name="add"{% unless selected_variant.available %} disabled{% endunless %}>
+          {% if selected_variant.available %}Add to cart{% elsif selected_variant %}Sold out{% else %}Unavailable{% endif %}
+        </button>
       {% endform %}
       {% if cart.item_count > 0 %}
         <a class="cart-link" href="{{ routes.cart_url }}">View cart ({{ cart.item_count }})</a>

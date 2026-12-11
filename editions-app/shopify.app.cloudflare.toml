@@ -25,12 +25,13 @@ allowed_sources = []
 
 [metaobjects.app.editions_stockist]
 name = "Editions stockist"
-description = "A third-party retailer or store that carries tagged Derver Editions garments."
+description = "A retailer that sells garments with Derver Editions QR tags."
 display_name_field = "name"
 access.admin = "merchant_read_write"
 
 [metaobjects.app.editions_stockist.fields.name]
 name = "Stockist name"
+description = "The retailer name shown in the Editions stockist dropdown."
 type = "single_line_text_field"
 required = true
 
