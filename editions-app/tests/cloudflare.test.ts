@@ -195,10 +195,21 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
 
   const firstScan = await proxy(qrPath);
   assert.equal(firstScan.status, 200);
-  assert.match(await firstScan.text(), /Sign in to collect Blue Study/);
+  const signInPage = await firstScan.text();
+  assert.match(signInPage, /Sign in to collect Blue Study/);
+  const signInHref = /href="([^"]*\/customer_authentication\/login[^"]*)"/.exec(signInPage)?.[1];
+  assert.ok(signInHref);
+  const signIn = new URL(signInHref, `https://${shop}`);
+  assert.equal(signIn.origin, `https://${shop}`);
+  assert.equal(signIn.pathname, "/customer_authentication/login");
+  const returnTo = signIn.searchParams.get("return_to");
+  assert.ok(returnTo);
+  assert.ok(returnTo.startsWith(`${proxyPrefix}/resume/`));
+  const resumePath = returnTo.slice(proxyPrefix.length + 1);
+  assert.doesNotMatch(returnTo, new RegExp(qrPath));
   const contenders = ["101", "102"];
   const tickets = await Promise.all(contenders.map(async buyer => {
-    const response = await proxy(qrPath, buyer);
+    const response = await proxy(resumePath, buyer);
     const page = await response.text();
     assert.equal(response.status, 200);
     assert.match(page, /Fixture jacket/);
@@ -220,6 +231,26 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   assert.equal(collection.cards[0].mailingRequested, false);
   assert.deepEqual(await (await account(loser)).json(), { cards: [] });
   const claimId = collection.cards[0].id;
+
+  // Give the existing claim a fixed earlier timestamp to assert ordering deterministically.
+  await db.prepare("UPDATE Claim SET createdAt = ? WHERE id = ?").bind("2026-01-01T00:00:00.000Z", claimId).run();
+  const secondIssue = await staff({ ...issueForm, issueId: randomUUID() });
+  assert.equal(secondIssue.status, 200);
+  const { data: { tag: nextTag } } = await staffData(secondIssue) as { data: { tag: { url: string } } };
+  const signedInScan = await proxy(new URL(nextTag.url).pathname.slice(1), winner);
+  assert.equal(signedInScan.status, 200);
+  const signedInPage = await signedInScan.text();
+  assert.match(signedInPage, /Add to my collection/);
+  const nextTicket = /name="ticket" value="([^"]+)"/.exec(signedInPage)?.[1];
+  assert.ok(nextTicket);
+  assert.equal((await proxy("claim/", winner, nextTicket)).status, 200);
+  const history = await (await account(winner)).json() as typeof collection;
+  assert.equal(history.cards.length, 2);
+  assert.notEqual(history.cards[0].id, claimId);
+  assert.equal(history.cards[1].id, claimId);
+  assert.deepEqual(await (await account(loser)).json(), { cards: [] });
+  assert.deepEqual(await (await account(winner, undefined, otherShop)).json(), { cards: [] });
+
   assert.equal((await account(loser, { claimId, address })).status, 404);
   assert.equal((await account(winner, { claimId, address }, otherShop)).status, 404);
   assert.equal((await account(winner, { claimId, address: { ...address, countryCode: "EU" } })).status, 422);

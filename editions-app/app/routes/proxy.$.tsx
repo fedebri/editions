@@ -108,9 +108,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!tag) return page(liquid, "Scan your garment tag", <p>This link is unavailable. Open the concealed QR again.</p>, { status: 404 });
   if (!customerId) {
     const resume = base + "/resume/" + await makeTicket(shop, tag.id);
+    // The app proxy SDK appends slashes to relative links, including Shopify's login route.
+    const signIn = new URL("/customer_authentication/login", "https://" + shop);
+    signIn.searchParams.set("return_to", resume);
     return page(liquid, "Claim your card", <>
       <p>Sign in with your Shopify customer account to collect {tag.edition.title}, Edition {tag.edition.editionNumber}.</p>
-      <a className="button" href={"/customer_authentication/login?return_to=" + encodeURIComponent(resume)}>
+      <a className="button" href={signIn.href}>
         Sign in to collect {tag.edition.title}
       </a>
     </>);
