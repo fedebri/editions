@@ -26,12 +26,11 @@ Sign in to Wrangler and Shopify CLI. The published Worker needs `SHOPIFY_API_SEC
 
 Set `APP_URL="https://derver-editions-dev.drvr-web.workers.dev"` in the ignored `.env.cloudflare` file. Shopify reads it while compiling the extension.
 
-Before deploying the Worker, apply all D1 migrations, including [0002](cloudflare/migrations/0002_sessions_and_mailing_queue.sql) for session timestamps and the mailing queue index. Run these commands from `editions-app/`.
+Run these commands from `editions-app/`. The deploy command applies pending D1 migrations to the `DB` binding and deploys the Worker only if the schema update succeeds.
 
 ```sh
-npx wrangler d1 migrations apply derver-editions-dev --remote --config wrangler.jsonc
 npm run build
-npx wrangler deploy
+npm run deploy
 npm run shopify -- app build --config cloudflare --no-input
 rg -l -F 'https://derver-editions-dev.drvr-web.workers.dev' extensions/my-collection/dist/derver-my-collection.js &&
   npm run shopify -- app deploy --config cloudflare --no-build --allow-updates --no-input
@@ -61,7 +60,9 @@ The banner’s **How Editions works** button opens the store-owner guide at `/?v
 
 For GitHub sync, connect the branch with the theme folders at its root in **Online Store → Themes → Add theme → Connect from GitHub**.
 
-For the app, connect the same GitHub repo to **Workers & Pages → derver-editions-dev → Settings → Builds**. Once connected, open **Build configuration** and set the root directory to `editions-app`, the build command to `npm run build`, and the deploy command to `npx wrangler deploy`. Under **Build watch paths**, replace the default include path `*` with `editions-app/*` to trigger builds only for app changes. See the [app setup](#release-to-the-test-store) for the D1 schema and Shopify extension release.
+For the app, connect the same GitHub repo to **Workers & Pages → derver-editions-dev → Settings → Builds**. Once connected, set the root directory to `editions-app` and the build command to `npm run build`. Set the production deploy command to `npm run deploy` once the connected branch contains that script. Select a dedicated build token with Worker deployment permissions and **D1 Edit** for the test account. The Cloudflare-generated token omits D1 Edit by default. Keep the migration command on the production branch so preview builds cannot apply changes to the test store database.
+
+Under **Build watch paths**, replace the default include path `*` with `editions-app/*` to trigger builds only for app changes. See the [app setup](#release-to-the-test-store) for the Shopify extension release.
 
 ## Brand Shopify customer accounts
 

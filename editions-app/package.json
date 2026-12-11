@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false react-router dev",
     "build": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false react-router build",
+    "deploy": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc && wrangler deploy",
     "typecheck": "react-router typegen && tsc --noEmit && tsc -p extensions/my-collection/tsconfig.json",
     "test": "npm run build && node --import tsx --test tests/cloudflare.test.ts",
     "shopify": "shopify",
