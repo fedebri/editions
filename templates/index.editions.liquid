@@ -59,6 +59,9 @@
 
   <div class="editions-guide__collection">
     <a class="button" href="{{ claim_path | escape }}">Claim an edition <span aria-hidden="true">→</span></a>
-    {% render 'collection-home' %}
+    {% assign collection_url = settings.collection_url | default: routes.account_url %}
+    <a class="button button--outline" href="{{ collection_url | escape }}">
+      My collection <span aria-hidden="true">→</span>
+    </a>
   </div>
 </article>

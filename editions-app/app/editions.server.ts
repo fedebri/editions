@@ -1,10 +1,7 @@
 import QRCode from "qrcode";
 import type { GarmentDetails, Stockist } from "./catalog.server";
 import { codeHash, previewProof, printCode } from "./tag-tickets.server";
-import { issueTag as saveTag } from "./persistence.d1.server";
-
-export { collection, claimTag, mailingQueue, markMailingDone, requestMailing, tagCounts } from "./persistence.d1.server";
-export { ClaimError, type Buyer } from "./claim-data.server";
+import { saveTag } from "./persistence.d1.server";
 
 export const defaultProxyPath = "/apps/derver-cards";
 export const proxyPathPattern = /^\/(apps|a|tools|community)\/[\w-]{1,30}$/;

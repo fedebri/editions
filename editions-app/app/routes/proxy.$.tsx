@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { garmentDetailsByVariant, type GarmentDetails } from "../catalog.server";
-import { findTag } from "../persistence.d1.server";
-import { claimTag, ClaimError, proxyPathPattern } from "../editions.server";
+import { claimTag, findTag } from "../persistence.d1.server";
+import { ClaimError } from "../claim-data.server";
+import { proxyPathPattern } from "../editions.server";
 import { authenticate } from "../shopify.server";
 import { codeHash, makeTicket, openTicket } from "../tag-tickets.server";
 

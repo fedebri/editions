@@ -80,7 +80,7 @@ export async function findTag(shop: string, key: { id: string } | { codeHash: st
   return { ...garment, edition: { title, editionNumber }, claim: customerId === null ? null : { customerId } };
 }
 
-export async function issueTag(
+export async function saveTag(
   shop: string, id: string, garment: GarmentDetails & { variantId: string }, stockist: Stockist, digest: string,
 ): Promise<void> {
   const { variantId, sku, productTitle, variantTitle, imageUrl } = garment;

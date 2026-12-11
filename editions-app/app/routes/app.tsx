@@ -4,7 +4,8 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
 import { listStockists } from "../catalog.server";
-import { ClaimError, tagCounts } from "../editions.server";
+import { ClaimError } from "../claim-data.server";
+import { tagCounts } from "../persistence.d1.server";
 import { authenticateStaff } from "../shopify.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {

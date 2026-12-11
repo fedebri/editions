@@ -1,7 +1,8 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import { authenticate } from "../shopify.server";
-import { ClaimError, collection, requestMailing, type Buyer } from "../editions.server";
+import { ClaimError, type Buyer } from "../claim-data.server";
+import { collection, requestMailing } from "../persistence.d1.server";
 import { mailingSchema } from "../../shared/collection";
 
 function buyerFromToken(token: { aud: string; dest: string; sub?: string }): Buyer {

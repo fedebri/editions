@@ -155,6 +155,16 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const login = await worker.dispatchFetch(appUrl + "/auth/login", { headers: { "User-Agent": userAgent } });
   assert.equal(login.status, 200);
   assert.match(await login.text(), /Shop domain/);
+  for (const [domain, expected] of [
+    ["", "Please enter your shop domain to log in"],
+    ["invalid.example", "Please enter a valid shop domain to log in"],
+  ]) {
+    const response = await worker.dispatchFetch(appUrl + "/auth/login", {
+      method: "POST", headers: { "User-Agent": userAgent }, body: new URLSearchParams({ shop: domain }),
+    });
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(expected));
+  }
 
   const issueId = randomUUID();
   const issueForm = { issueId, variantId: variant.id, stockistId: stockist.id };
