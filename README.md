@@ -6,8 +6,6 @@ A customer buys your jacket at a boutique. They scan the QR code on the garment 
 
 Derver Editions is built for Shopify brands that sell through stockists and want to give those customers a branded experience after the sale.
 
-![Blue Study collectible card tucked into a charcoal denim pocket](assets/editions-banner.webp)
-
 ## How it works
 
 1. **Print a tag for each garment.** In Shopify, choose the product variant and the stockist, then download a unique QR code to print on the garment tag.
