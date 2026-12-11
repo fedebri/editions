@@ -20,8 +20,8 @@ subpath = "derver-cards"
 url = "/proxy"
 
 [network_access]
-# Shopify serves the storefront and product photos.
-allowed_sources = []
+# My collection fetches the buyer's cards and mailing requests from the Worker.
+allowed_sources = ["https://derver-editions-dev.drvr-web.workers.dev"]
 
 [metaobjects.app.editions_stockist]
 name = "Editions stockist"

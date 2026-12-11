@@ -1,11 +1,20 @@
 import "@shopify/ui-extensions/preact";
+import type { Api } from "@shopify/ui-extensions/customer-account.page.render";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { safeParse } from "valibot";
 import { addressSchema, formattedAddress, type CollectionItem, type MailingAddress } from "../../../shared/collection";
 import { collectionApi, emptyAddress, MailingConflict, savedAddress } from "./api";
 
-export default function mount() { render(<Collection />, document.body); }
+declare const shopify: Api;
+
+export default function mount() {
+  render(shopify.extension?.editor ? (
+    <s-page heading="My collection">
+      <s-paragraph>Customers can view their redeemed Editions here after signing in.</s-paragraph>
+    </s-page>
+  ) : <Collection />, document.body);
+}
 
 const fields: [keyof MailingAddress, string][] = [
   ["recipient", "Recipient name"], ["street", "Street address"], ["apartment", "Apartment or unit (optional)"],

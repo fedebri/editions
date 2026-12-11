@@ -1,8 +1,8 @@
 api_version = "2026-10"
 
 [[extensions]]
-name = "t:name"
-description = "t:description"
+name = "My collection"
+description = "View your Derver collectible cards and request the printed editions."
 handle = "derver-my-collection"
 uid = "d1bed181-261f-363c-2a7c-431e4e1dd0f8e79960e5"
 type = "ui_extension"

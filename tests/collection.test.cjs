@@ -81,3 +81,21 @@ test("A conflicting confirmation tells the buyer the original address was kept",
   assert.match(await page.locator("s-banner").innerText(), /already confirmed for a different address/);
   assert.equal(await page.getByText("Confirm mailing request").count(), 0);
 });
+
+test("The accounts editor preview does not load a buyer's collection", async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  page.setDefaultTimeout(5000);
+  await page.evaluate(() => {
+    window.previewTokenRequests = 0;
+    window.shopify = {
+      extension: { editor: { type: "checkout" } },
+      sessionToken: { get: async () => { window.previewTokenRequests++; throw new Error("No buyer session"); } },
+    };
+  });
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => window.mountCollection());
+  await page.getByText("Customers can view their redeemed Editions here after signing in.").waitFor();
+  assert.equal(await page.evaluate(() => window.previewTokenRequests), 0);
+  assert.equal(await page.locator("s-banner").count(), 0);
+});
