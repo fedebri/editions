@@ -190,7 +190,20 @@ test("The banner opens the merchant guide and collectors can access their accoun
     assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account/my-collection");
     assert.equal(await page.getByRole("link", { name: "Claim an edition" }).getAttribute("href"), "/apps/derver-cards");
     assert.equal(await page.getByRole("link", { name: "Open sample claim" }).getAttribute("href"), "/apps/derver-cards/sample");
-    assert.equal(await page.getByRole("img", { name: "Sample claim QR code" }).getAttribute("src"), "/apps/derver-cards/sample-qr.png");
+    const tagImages = page.getByRole("img", { name: /QR code from/ });
+    assert.equal(await tagImages.count(), 2);
+    for (const [label, asset] of [
+      ["Begonia argyrostigma QR code from Rinascente", "begonia-argyrostigma-001-rinascente.png"],
+      ["Dischidia nummularia QR code from Oberpollinger", "dischidia-nummularia-001-oberpollinger.png"],
+    ]) {
+      const code = page.getByRole("img", { name: label });
+      assert.equal(await code.getAttribute("src"), "/assets/" + asset);
+      await code.scrollIntoViewIfNeeded();
+      assert.equal(await code.evaluate(async image => {
+        await image.decode();
+        return image.naturalWidth;
+      }), 360);
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.THEME_SCREENSHOT_DIR) {
       await page.screenshot({
@@ -201,13 +214,12 @@ test("The banner opens the merchant guide and collectors can access their accoun
   }
 });
 
-test("Claim links and the sample QR follow a customized app proxy", async t => {
+test("Claim links follow a customized app proxy", async t => {
   const page = await fixturePage(t);
   await show(page, "/?view=editions", "index.editions", { settings: { claim_proxy_path: "/tools/editions/" } });
   assert.equal(await page.locator(".site-nav a").first().getAttribute("href"), "/tools/editions");
   assert.equal(await page.getByRole("link", { name: "Claim an edition" }).getAttribute("href"), "/tools/editions");
   assert.equal(await page.getByRole("link", { name: "Open sample claim" }).getAttribute("href"), "/tools/editions/sample");
-  assert.equal(await page.getByAltText("Sample claim QR code").getAttribute("src"), "/tools/editions/sample-qr.png");
 });
 
 test("The homepage accepts a selected assortment and a merchant banner image", async t => {

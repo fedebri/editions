@@ -46,14 +46,20 @@
   <section class="editions-guide__section" aria-labelledby="EditionsSample">
     <h2 id="EditionsSample">Try a sample claim</h2>
     <div class="editions-guide__sample">
-      {% comment %}The app proxy generates this QR for the active shop.{% endcomment %}
-      {% # theme-check-disable RemoteAsset %}
-      <img src="{{ claim_path | escape }}/sample-qr.png" width="160" height="160" loading="lazy" alt="Sample claim QR code">
-      {% # theme-check-enable RemoteAsset %}
-      <div>
-        <p>Scan the QR with your phone to try collecting Blue Study.</p>
-        <a href="{{ claim_path | escape }}/sample">Open sample claim</a>
-      </div>
+      <p>Scan either tag with your phone to try collecting Blue Study. Each tag can be redeemed once.</p>
+      <ul class="editions-guide__tags">
+        <li>
+          <img src="{{ 'begonia-argyrostigma-001-rinascente.png' | asset_url }}" width="160" height="160" loading="lazy" alt="Begonia argyrostigma QR code from Rinascente">
+          <strong>Begonia argyrostigma</strong>
+          <span>Rinascente</span>
+        </li>
+        <li>
+          <img src="{{ 'dischidia-nummularia-001-oberpollinger.png' | asset_url }}" width="160" height="160" loading="lazy" alt="Dischidia nummularia QR code from Oberpollinger">
+          <strong>Dischidia nummularia</strong>
+          <span>Oberpollinger</span>
+        </li>
+      </ul>
+      <a href="{{ claim_path | escape }}/sample">Open sample claim</a>
     </div>
   </section>
 

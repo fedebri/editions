@@ -20,7 +20,7 @@ Derver Editions is built for Shopify brands that sell through stockists and want
 
 ## See Editions in action
 
-The Shopify test store’s **How Editions works** page includes a sample QR that walks through a claim.
+The Shopify test store’s **How Editions works** page includes two scannable garment tags and a reusable claim walkthrough.
 
 [Open the Editions demo](https://derver-editions-dev.myshopify.com/?view=editions) · **Demo password** `EDT-DEMO-7K4M-Q9TX`
 

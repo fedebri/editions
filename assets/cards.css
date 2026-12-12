@@ -381,22 +381,34 @@ img {
   margin: 0;
 }
 
-.editions-guide__sample, .editions-guide__collection {
+.editions-guide__tags, .editions-guide__collection {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
+}
+
+.editions-guide__collection {
   align-items: center;
 }
 
-.editions-guide__sample img {
-  flex: none;
+.editions-guide__tags {
+  padding: 0;
+  margin: 1rem 0;
+  list-style: none;
+}
+
+.editions-guide__tags img {
+  display: block;
+  margin-bottom: .5rem;
   background: #fff;
   border: 1px solid var(--rule);
 }
 
+.editions-guide__tags span {
+  display: block;
+}
+
 .editions-guide__sample a {
-  display: inline-block;
-  margin-top: .5rem;
   color: var(--blue);
 }
 
