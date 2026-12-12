@@ -35,9 +35,9 @@
     <h2 id="EditionsBenefits">What it gives your store</h2>
     <dl class="editions-guide__benefits">
       <dt>Offline engagement</dt>
-      <dd>A claim links a tagged SKU to a signed-in customer. The tag’s recorded stockist helps you see where you allocated that garment. Sales totals and attribution to an actual transaction require POS or retailer records tied to the sale.</dd>
+      <dd>A claim links a tagged SKU to a signed-in customer. The tag’s recorded stockist helps you see where you allocated that garment.</dd>
       <dt>Customer retention</dt>
-      <dd>The collection gives buyers a reason to return to their account. Future releases can give them another piece to discover and collect.</dd>
+      <dd>The collection gives buyers a reason to return to their account or create one on your website. Future releases can give them another piece to discover and collect.</dd>
       <dt>Brand awareness and loyalty</dt>
       <dd>A printed card extends the brand experience beyond the garment. Edition artwork and stories give customers something they can keep, display, or share.</dd>
     </dl>
@@ -46,7 +46,7 @@
   <section class="editions-guide__section" aria-labelledby="EditionsSample">
     <h2 id="EditionsSample">Try a sample claim</h2>
     <div class="editions-guide__sample">
-      <p>Scan either tag with your phone to try collecting Blue Study. Each tag can be redeemed once.</p>
+      <p>Scan either tag with your phone to try collecting Editions Volume 01. Each tag can be redeemed once.</p>
       <ul class="editions-guide__tags">
         <li>
           <img src="{{ 'begonia-argyrostigma-001-rinascente.png' | asset_url }}" width="160" height="160" loading="lazy" alt="Begonia argyrostigma QR code from Rinascente">
@@ -64,7 +64,6 @@
   </section>
 
   <div class="editions-guide__collection">
-    <a class="button" href="{{ claim_path | escape }}">Claim an edition <span aria-hidden="true">→</span></a>
     {% assign collection_url = settings.collection_url | default: routes.account_url %}
     <a class="button button--outline" href="{{ collection_url | escape }}">
       My collection <span aria-hidden="true">→</span>

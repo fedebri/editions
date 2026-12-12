@@ -123,7 +123,7 @@ export default function EditionsAdmin() {
         <s-text>Redeemed <strong>{counts.redeemed}</strong></s-text>
       </s-stack>
       {counts.unassigned > 0 && <p>Tags without an assigned stockist: {counts.unassigned}</p>}
-      <h3>Issue a Blue Study tag</h3>
+      <h3>Issue an Editions Volume 01 tag</h3>
       <issuer.Form method="post">
         <s-stack gap="base">
           <input type="hidden" name="issueId" value={issueId} />
@@ -150,7 +150,7 @@ export default function EditionsAdmin() {
       {issuer.data && "error" in issuer.data && <p role="alert">{issuer.data.error}</p>}
       {tag && <div>
         <p>{tag.sku} · {tag.stockist}</p>
-        <img src={tag.image} width="240" height="240" alt={`Blue Study claim QR for ${tag.sku}`} />
+        <img src={tag.image} width="240" height="240" alt={`Claim QR for ${tag.sku}`} />
         <TagActions url={tag.url} />
       </div>}
       <h3>Issued tags</h3>
@@ -175,7 +175,8 @@ export default function EditionsAdmin() {
         : <p role="status">Mailing request archived.</p>)}
       {items.length === 0 && <p>{archive ? "No archived requests on this page." : "No pending requests on this page."}</p>}
       {items.map(item => <article key={item.id}>
-        <h3>{item.cardSku} × 1</h3>
+        <h3>{item.editionTitle} × 1</h3>
+        <p>Card SKU · {item.cardSku}</p>
         <p>Request {item.id} · {item.createdAt.slice(0, 10)}</p>
         <p>{item.sku}{item.stockistName && " · " + item.stockistName}</p>
         <address>{formattedAddress(item.address).map((line, i) => <div key={i}>{line}</div>)}</address>

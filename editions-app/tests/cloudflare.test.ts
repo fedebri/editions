@@ -14,6 +14,7 @@ import { addressSchema, mailingConflictMessage, storedAddressSchema } from "../s
 
 const shop = "editions-fixture.myshopify.com";
 const otherShop = "second-fixture.myshopify.com";
+const legacyShop = "legacy-fixture.myshopify.com";
 const appUrl = "https://editions.example.invalid";
 const tagOrigin = "https://tags.example.invalid";
 const proxyPrefix = "/tools/editions";
@@ -100,10 +101,18 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     const migration = await readFile("cloudflare/migrations/" + name, "utf8");
     await db.batch(migration.split(";").filter(statement => statement.trim()).map(statement => db.prepare(statement)));
     if (name === "0001_editions.sql") {
-      await db.prepare("INSERT INTO Session (id, shop, payload) VALUES ('legacy', 'legacy', '{}')").run();
+      await db.batch([
+        db.prepare("INSERT INTO Session (id, shop, payload) VALUES ('legacy', 'legacy', '{}')"),
+        db.prepare(`INSERT INTO GarmentTag (id, shop, codeHash, variantId, sku, editionId)
+                    VALUES ('legacy-tag', ?, 'legacy-hash', ?, ?, 'blue-study')`).bind(legacyShop, variant.id, variant.sku),
+        db.prepare(`INSERT INTO Claim (id, shop, customerId, tagId, createdAt)
+                    VALUES ('legacy-claim', ?, 'gid://shopify/Customer/101', 'legacy-tag', '2026-01-01T00:00:00.000Z')`).bind(legacyShop),
+      ]);
     }
   }
   assert.equal(await db.prepare("SELECT storedAt FROM Session WHERE id = 'legacy'").first("storedAt"), 0);
+  assert.equal(await db.prepare("SELECT fulfillmentSku FROM CardEdition WHERE id = 'blue-study'").first("fulfillmentSku"),
+    "BLUE-STUDY-01");
   await db.batch([shop, otherShop].map(tenant => {
     const id = "offline_" + tenant;
     return db.prepare("INSERT INTO Session (id, shop, payload) VALUES (?, ?, ?)").bind(id, tenant, JSON.stringify({
@@ -152,8 +161,10 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     params.sort();
     const fields = Array.from(params, ([key, value]) => key + "=" + value).join("");
     params.set("signature", createHmac("sha256", secret).update(fields).digest("hex"));
-    return worker.dispatchFetch(appUrl + "/proxy/" + path + "?" + params, ticket === undefined ? {} :
-      { method: "POST", body: new URLSearchParams({ ticket }) });
+    return worker.dispatchFetch(appUrl + "/proxy/" + path + "?" + params, {
+      redirect: "manual",
+      ...(ticket === undefined ? {} : { method: "POST", body: new URLSearchParams({ ticket }) }),
+    });
   }
 
   async function account(buyer: string, body?: unknown, tenant = shop) {
@@ -163,6 +174,17 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
         "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
     });
   }
+
+  const legacyCollection = await account("101", undefined, legacyShop);
+  assert.equal(legacyCollection.status, 200);
+  assert.deepEqual(await legacyCollection.json(), { cards: [{
+    id: "legacy-claim", title: "Editions Volume 01", editionNumber: "01", mailingRequested: false,
+  }] });
+  const oldClaimPage = await proxy("");
+  assert.equal(oldClaimPage.status, 302);
+  assert.equal(oldClaimPage.headers.get("location"), "/?view=editions");
+  assert.match(await (await proxy("sample")).text(), /Try adding Editions Volume 01/);
+  assert.match(await (await proxy("sample/collected")).text(), /Back to How Editions works/);
 
   const login = await worker.dispatchFetch(appUrl + "/auth/login", { headers: { "User-Agent": userAgent } });
   assert.equal(login.status, 200);
@@ -198,7 +220,7 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const preview = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(tag.image)?.[1];
   assert.ok(preview);
   assert.ok((await reissued.text()).includes(qrPath));
-  assert.equal(await db.prepare("SELECT COUNT(*) AS count FROM GarmentTag").first("count"), 1);
+  assert.equal(await db.prepare("SELECT COUNT(*) AS count FROM GarmentTag WHERE shop = ?").bind(shop).first("count"), 1);
 
   const { image, proof } = tag;
   const download = (fields: Record<string, string>) => worker.dispatchFetch(appUrl + "/qr-download", {
@@ -220,7 +242,7 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const firstScan = await proxy(qrPath);
   assert.equal(firstScan.status, 200);
   const signInPage = await firstScan.text();
-  assert.match(signInPage, /Sign in to collect Blue Study/);
+  assert.match(signInPage, /Sign in to collect Editions Volume 01/);
   const signInHref = /href="([^"]*\/customer_authentication\/login[^"]*)"/.exec(signInPage)?.[1];
   assert.ok(signInHref);
   const signIn = new URL(signInHref, `https://${shop}`);
@@ -255,7 +277,7 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const downloadedAgain = await download({ claimUrl: issuedTags.history[0].url! });
   assert.equal(downloadedAgain.headers.get("content-disposition"), png.headers.get("content-disposition"));
   assert.deepEqual(Buffer.from(await downloadedAgain.arrayBuffer()), Buffer.from(preview, "base64"));
-  assert.equal(await db.prepare("SELECT COUNT(*) AS count FROM GarmentTag").first("count"), 1);
+  assert.equal(await db.prepare("SELECT COUNT(*) AS count FROM GarmentTag WHERE shop = ?").bind(shop).first("count"), 1);
 
   const buyerCollection = await account(winner);
   assert.equal(buyerCollection.status, 200);
@@ -303,6 +325,7 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   assert.equal(requests.results.length, 1);
   assert.ok(!requests.results[0].addressBox.includes(address.street));
   const pending = await (await staff()).text();
+  assert.match(pending, /Editions Volume 01/);
   assert.match(pending, /1 Example Street/);
   assert.match(pending, /Paris/);
   assert.doesNotMatch(pending, /Changed City/);

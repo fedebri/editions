@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { redirect, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { garmentDetailsByVariant, type GarmentDetails } from "../catalog.server";
 import { claimTag, findTag } from "../persistence.d1.server";
 import { ClaimError } from "../claim-data.server";
@@ -73,10 +73,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { base, shop, admin, customerId, liquid } = await proxyContext(request);
   const path = (params["*"] ?? "").replace(/\/$/, "");
   if (!path) {
-    return page(liquid, "Claim your edition", <>
-      <p>Scan the QR code inside your garment with your phone’s camera. Open the link and sign in to add the collectible to My collection.</p>
-      <a className="button button--outline" href={base + "/sample"}>Try a sample claim</a>
-    </>);
+    return redirect("/?view=editions", { headers: privateHeaders });
   }
   if (path === "sample-qr.png") {
     const image = await QRCode.toBuffer(`https://${shop}${base}/sample`, { width: 320, margin: 4 });
@@ -86,14 +83,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
   if (path === "sample") {
     return page(liquid, "Sample claim", <>
-      <p>A garment tag opens a claim like this one. Try adding Blue Study, Edition 01.</p>
+      <p>A garment tag opens a claim like this one. Try adding Editions Volume 01.</p>
       <a className="button" href={base + "/sample/collected"}>Collect sample card</a>
     </>);
   }
   if (path === "sample/collected") {
     return page(liquid, "Sample card collected", <>
       <p>On a garment’s real claim page, your card is saved in My collection and you can request a printed copy.</p>
-      <a className="button button--outline" href={base}>Back to Claim</a>
+      <a className="button button--outline" href="/?view=editions">Back to How Editions works</a>
     </>);
   }
 
@@ -113,7 +110,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const signIn = new URL("/customer_authentication/login", "https://" + shop);
     signIn.searchParams.set("return_to", resume);
     return page(liquid, "Claim your card", <>
-      <p>Sign in with your Shopify customer account to collect {tag.edition.title}, Edition {tag.edition.editionNumber}.</p>
+      <p>Sign in with your Shopify customer account to collect {tag.edition.title}.</p>
       <a className="button" href={signIn.href}>
         Sign in to collect {tag.edition.title}
       </a>
@@ -126,7 +123,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (tag.claim) return page(liquid, "In your collection", accountLink(), { garment });
 
   return page(liquid, "Claim your card", <>
-    <p>Add {tag.edition.title}, Edition {tag.edition.editionNumber}, for this garment to your collection.</p>
+    <p>Add {tag.edition.title} for this garment to your collection.</p>
     <form method="post" action={base + "/claim"}>
       <input type="hidden" name="ticket" value={await makeTicket(shop, tag.id, customerId)} />
       <button className="button" type="submit">Add to my collection</button>

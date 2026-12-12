@@ -146,13 +146,17 @@ test("Home shows an edge-to-edge Editions banner, four products and simplified n
     assert.match(await page.locator(".banner").innerText(), /hidden QR.*printed copy/s);
     assert.equal(await page.getByRole("link", { name: "How Editions works" }).getAttribute("href"), "/?view=editions");
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Claim", "Contact", "Profile"]);
+    assert.deepEqual(await nav.getByRole("link").evaluateAll(links =>
+      links.map(link => link.getAttribute("aria-label") ?? link.textContent.trim())), ["Contact", "Profile", "Cart"]);
     const wordmark = page.getByRole("link", { name: "Derver Editions" });
     assert.equal(await wordmark.getAttribute("href"), "/");
     assert.equal(await wordmark.getAttribute("aria-current"), "page");
-    assert.equal(await nav.getByRole("link", { name: "Claim" }).getAttribute("href"), "/apps/derver-cards");
     assert.equal(await nav.getByRole("link", { name: "Contact" }).getAttribute("href"), "/pages/contact");
     assert.equal(await nav.getByRole("link", { name: "Profile" }).getAttribute("href"), "/account/profile");
+    const cart = nav.getByRole("link", { name: "Cart", exact: true });
+    assert.equal(await cart.getAttribute("href"), "/cart");
+    const cartBox = await cart.boundingBox();
+    assert.ok(cartBox.width >= 44 && cartBox.height >= 44);
     assert.equal(await page.locator(".product-card").count(), 4);
     assert.equal(await page.getByRole("link", { name: /Relaxed trousers.*Sold out/s }).count(), 1);
     assert.match(await page.locator("footer").innerText(), /^© \d{4} Derver$/);
@@ -186,9 +190,11 @@ test("The banner opens the merchant guide and collectors can access their accoun
     assert.equal(await page.title(), "How Editions works · Derver Editions");
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), host + guidePath);
     assert.equal(await page.getByRole("heading", { name: "From garment tag to collectible" }).count(), 1);
-    assert.match(await page.getByText(/^A claim links/).innerText(), /Sales totals and attribution to an actual transaction require POS/);
+    assert.doesNotMatch(await page.getByText(/^A claim links/).innerText(), /Sales totals and attribution/);
+    assert.ok(await page.getByText(/return to their account or create one on your website/).isVisible());
+    assert.ok(await page.getByText(/try collecting Editions Volume 01/).isVisible());
     assert.equal(await page.getByRole("link", { name: "My collection" }).getAttribute("href"), "/account/my-collection");
-    assert.equal(await page.getByRole("link", { name: "Claim an edition" }).getAttribute("href"), "/apps/derver-cards");
+    assert.equal(await page.locator('a[href="/apps/derver-cards"]').count(), 0);
     assert.equal(await page.getByRole("link", { name: "Open sample claim" }).getAttribute("href"), "/apps/derver-cards/sample");
     const tagImages = page.getByRole("img", { name: /QR code from/ });
     assert.equal(await tagImages.count(), 2);
@@ -214,11 +220,10 @@ test("The banner opens the merchant guide and collectors can access their accoun
   }
 });
 
-test("Claim links follow a customized app proxy", async t => {
+test("The sample claim follows a customized app proxy", async t => {
   const page = await fixturePage(t);
   await show(page, "/?view=editions", "index.editions", { settings: { claim_proxy_path: "/tools/editions/" } });
-  assert.equal(await page.locator(".site-nav a").first().getAttribute("href"), "/tools/editions");
-  assert.equal(await page.getByRole("link", { name: "Claim an edition" }).getAttribute("href"), "/tools/editions");
+  assert.equal(await page.locator('a[href="/tools/editions"]').count(), 0);
   assert.equal(await page.getByRole("link", { name: "Open sample claim" }).getAttribute("href"), "/tools/editions/sample");
 });
 
@@ -345,9 +350,9 @@ test("Single-variant products submit their hidden ID and sold-out products offer
   assert.ok(await page.getByText("Sold out", { exact: true }).isVisible());
 });
 
-test("Cart provides update, remove and checkout controls without a header cart link", async t => {
+test("The header Cart link opens the cart with update, remove and checkout controls", async t => {
   const page = await fixturePage(t);
-  await show(page, "/cart", "cart", {
+  const cartData = {
     cart: {
       "empty?": false,
       total_price: 32000,
@@ -357,10 +362,17 @@ test("Cart provides update, remove and checkout controls without a header cart l
         product: jacket, variant: variants[1], quantity: 2, final_line_price: 32000,
       }],
     },
+  };
+  await page.route(host + "/cart", async route => {
+    await route.fulfill({ contentType: "text/html", body: await renderPage("cart", cartData) });
   });
+  await show(page, "/", "index");
+  const cartLink = page.getByRole("link", { name: "Cart", exact: true });
+  await cartLink.click();
+  assert.equal(page.url(), host + "/cart");
   assert.equal(await page.getByLabel(/Quantity/).inputValue(), "2");
   assert.equal(await page.getByRole("link", { name: /Remove Canvas jacket/ }).count(), 1);
   assert.equal(await page.getByRole("button", { name: "Update cart" }).getAttribute("name"), "update");
   assert.equal(await page.getByRole("button", { name: "Check out" }).getAttribute("name"), "checkout");
-  assert.equal(await page.locator(".site-nav a[href='/cart']").count(), 0);
+  assert.equal(await cartLink.getAttribute("aria-current"), "page");
 });

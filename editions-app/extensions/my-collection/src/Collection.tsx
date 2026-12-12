@@ -89,7 +89,6 @@ function Collection() {
       {!cards && (error ? <s-button onClick={() => setAttempt(n => n + 1)}>Try again</s-button> : <s-text>Loading collection…</s-text>)}
       {cards?.length === 0 && <s-paragraph>Scan the QR on your garment to collect your first card.</s-paragraph>}
       {cards?.map(card => <s-section key={card.id} heading={card.title}><s-stack gap="base">
-        <s-text>Edition {card.editionNumber}</s-text>
         {card.garment && <s-text>{[card.garment.title, card.garment.variantTitle, card.garment.sku].filter(Boolean).join(" · ")}</s-text>}
         {card.mailingRequested ? <s-text>{card.mailingCompleted ? "Mailing completed" : "Mailing requested"}</s-text> :
           <s-button onClick={() => edit(card)}>Request printed card</s-button>}
@@ -106,7 +105,7 @@ function Collection() {
       <s-button onClick={backToCollection}>Back to collection</s-button>
     </s-stack></s-section>}
     {step === "review" && <s-section heading="Confirm mailing"><s-stack gap="base">
-      <s-text>{selected?.title} · Edition {selected?.editionNumber}</s-text>
+      <s-text>{selected?.title}</s-text>
       {formattedAddress(address).map((line, i) => <s-text key={i}>{line}</s-text>)}
       <s-button variant="primary" loading={sending} disabled={sending} onClick={confirm}>Confirm mailing request</s-button>
       <s-button disabled={sending} onClick={() => { setError(""); setStep("edit"); }}>Edit address</s-button>

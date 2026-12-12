@@ -188,16 +188,17 @@ export async function mailingQueue(shop: string, page: number, archive = false) 
   // statistics for this single-merchant database. Filter the shop before LIMIT.
   const { results } = await db.prepare(`
     SELECT m.id, m.addressBox, m.claimId, m.createdAt, m.completedAt,
-           e.fulfillmentSku AS cardSku, t.sku, t.stockistName
+           e.title AS editionTitle, e.fulfillmentSku AS cardSku, t.sku, t.stockistName
     FROM MailingRequest m CROSS JOIN Claim c ON c.id = m.claimId
     JOIN GarmentTag t ON t.id = c.tagId JOIN CardEdition e ON e.id = t.editionId
     WHERE c.shop = ? AND m.completedAt IS ${archive ? "NOT NULL" : "NULL"}
     ORDER BY ${archive ? "m.completedAt DESC, m.id DESC" : "m.createdAt ASC, m.id ASC"}
     LIMIT 21 OFFSET ?
   `).bind(shop, page * 20).all<{ id: string; addressBox: string; claimId: string; createdAt: string;
-    completedAt: string | null; cardSku: string; sku: string; stockistName: string | null }>();
+    completedAt: string | null; editionTitle: string; cardSku: string; sku: string; stockistName: string | null }>();
   return { hasNext: results.length > 20, items: results.slice(0, 20).map(row => ({
-    id: row.id, address: unseal(row.addressBox, row.claimId), cardSku: row.cardSku, createdAt: row.createdAt,
+    id: row.id, address: unseal(row.addressBox, row.claimId), editionTitle: row.editionTitle,
+    cardSku: row.cardSku, createdAt: row.createdAt,
     completedAt: row.completedAt ?? undefined, sku: row.sku, stockistName: row.stockistName,
   })) };
 }

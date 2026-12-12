@@ -133,6 +133,7 @@ img {
 
 .site-nav {
   gap: clamp(.85rem, 2.8vw, 2.5rem);
+  margin-inline-start: auto;
 }
 
 .site-nav a {
@@ -145,6 +146,11 @@ img {
 .site-nav a:hover, .site-nav a[aria-current="page"] {
   color: var(--blue);
   text-decoration: underline;
+}
+
+.site-nav__cart {
+  min-width: 44px;
+  justify-content: center;
 }
 
 .site-footer {
@@ -646,6 +652,7 @@ textarea {
   }
 
   .site-nav {
+    gap: .65rem;
     font-size: .93rem;
   }
 

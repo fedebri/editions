@@ -44,7 +44,7 @@ async function openCollection(t, status) {
         throw new Error("Unexpected collection request");
       }
       if (options.method === "GET") {
-        return Response.json({ cards: [{ id: "card-1", title: "Blue Study", editionNumber: "01", mailingRequested: false }] });
+        return Response.json({ cards: [{ id: "card-1", title: "Editions Volume 01", editionNumber: "01", mailingRequested: false }] });
       }
       window.submissions.push(JSON.parse(options.body));
       return Response.json(status === 200 ? { id: "request-1" } : { error: "Conflict" }, { status });
@@ -52,6 +52,7 @@ async function openCollection(t, status) {
   }, { service, status });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => window.mountCollection());
+  await page.locator('s-section[heading="Editions Volume 01"]').waitFor();
   await page.getByText("Request printed card").click();
   await page.getByText("Review mailing address").click();
   await page.getByText("Enter the postal code for this destination.").waitFor();
@@ -61,6 +62,7 @@ async function openCollection(t, status) {
   });
   await page.getByText("Review mailing address").click();
   await page.getByText("8001 Zurich").waitFor();
+  assert.equal(await page.getByText("Editions Volume 01", { exact: true }).count(), 1);
   await page.getByText("Confirm mailing request").click();
   await page.getByText("Mailing requested", { exact: true }).waitFor();
   return page;

@@ -47,7 +47,7 @@ export async function action({ request }: ActionFunctionArgs) {
     headers: {
       ...privateHeaders,
       "Content-Type": "image/png",
-      "Content-Disposition": tag ? attachmentName(tag.sku, tag.stockistName) : 'attachment; filename="derver-blue-study.png"',
+      "Content-Disposition": tag ? attachmentName(tag.sku, tag.stockistName) : 'attachment; filename="derver-editions-tag.png"',
     },
   });
 }
