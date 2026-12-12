@@ -119,9 +119,9 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     return token.sign(Buffer.from(secret));
   };
 
-  async function staff(form?: Record<string, string>, tenant = shop, archive = false, page = 0) {
+  async function staff(form?: Record<string, string>, tenant = shop, archive = false, page = 0, tagPage = 0) {
     const token = await jwt("https://" + tenant, "301", "https://" + tenant + "/admin");
-    const params = new URLSearchParams({ mailing: archive ? "archive" : "pending", page: String(page) });
+    const params = new URLSearchParams({ mailing: archive ? "archive" : "pending", page: String(page), tags: String(tagPage) });
     return worker.dispatchFetch(appUrl + "/app.data?" + (form ? "index" : params), {
       redirect: "manual", method: form ? "POST" : "GET",
       headers: { Authorization: "Bearer " + token, "User-Agent": userAgent }, body: form && new URLSearchParams(form),
@@ -132,6 +132,18 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   async function staffData(response: Awaited<ReturnType<typeof staff>>) {
     const stream = new Response(await response.arrayBuffer()).body!;
     return (await decodeStream(stream, globalThis)).value;
+  }
+
+  async function tagHistory(tenant = shop, page = 0) {
+    const response = await staff(undefined, tenant, false, 0, page);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    const routes = await staffData(response) as { "routes/app._index": { data: {
+      history: { id: string; sku: string; stockistName: string | null; redeemed: 0 | 1; url: string | null }[];
+      hasMoreTags: boolean;
+    } } };
+    const { history, hasMoreTags } = routes["routes/app._index"].data;
+    return { history, hasMoreTags };
   }
 
   function proxy(path: string, buyer = "", ticket?: string) {
@@ -192,16 +204,18 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const download = (fields: Record<string, string>) => worker.dispatchFetch(appUrl + "/qr-download", {
     method: "POST", body: new URLSearchParams(fields),
   });
-  const png = await download({ image, proof });
+  const png = await download({ claimUrl: tag.url });
   assert.equal(png.status, 200);
   assert.equal(png.headers.get("content-type"), "image/png");
-  assert.equal(png.headers.get("content-disposition"), 'attachment; filename="derver-blue-study.png"');
+  assert.equal(png.headers.get("content-disposition"), 'attachment; filename="test-jacket-fixture-stockist.png"');
   assert.match(png.headers.get("cache-control") ?? "", /no-store/);
   assert.deepEqual(Buffer.from(await png.arrayBuffer()), Buffer.from(preview, "base64"));
+  assert.equal((await download({ image, proof })).status, 200);
   assert.equal((await download({ image: image + "x", proof })).status, 404);
   assert.equal((await download({ claimUrl: `https://${shop}/apps/derver-cards/${qrPath}` })).status, 200);
   assert.equal((await download({ claimUrl: `https://${otherShop}/apps/derver-cards/${qrPath}` })).status, 404);
   assert.equal((await download({ claimUrl: "https://example.invalid/" })).status, 404);
+  assert.equal((await staff(undefined, shop, false, 0, -1)).status, 400);
 
   const firstScan = await proxy(qrPath);
   assert.equal(firstScan.status, 200);
@@ -233,6 +247,15 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
   const winner = contenders[claims.findIndex(response => response.status === 200)];
   const loser = contenders.find(buyer => buyer !== winner)!;
   assert.match(await (await proxy(qrPath, winner)).text(), /In your collection/);
+
+  const issuedTags = await tagHistory();
+  assert.deepEqual(issuedTags, { history: [{
+    id: issueId, sku: variant.sku, stockistName: stockist.displayName, redeemed: 1, url: tag.url,
+  }], hasMoreTags: false });
+  const downloadedAgain = await download({ claimUrl: issuedTags.history[0].url! });
+  assert.equal(downloadedAgain.headers.get("content-disposition"), png.headers.get("content-disposition"));
+  assert.deepEqual(Buffer.from(await downloadedAgain.arrayBuffer()), Buffer.from(preview, "base64"));
+  assert.equal(await db.prepare("SELECT COUNT(*) AS count FROM GarmentTag").first("count"), 1);
 
   const buyerCollection = await account(winner);
   assert.equal(buyerCollection.status, 200);
@@ -336,6 +359,29 @@ test("Shopify QR claims and mailing run on Workers and D1", async t => {
     assert.deepEqual(firstPage.items.map(item => item.address.recipient),
       Array.from({ length: 20 }, (_, i) => "Recipient row-" + String(i + 1).padStart(2, "0")));
     assert.deepEqual(secondPage.items.map(item => item.address.recipient), ["Recipient row-21"]);
+  });
+
+  await t.test("issued tags paginate by shop and older codes stay downloadable", async () => {
+    const firstPage = await tagHistory();
+    const secondPage = await tagHistory(shop, 1);
+    assert.equal(firstPage.history.length, 20);
+    assert.equal(firstPage.hasMoreTags, true);
+    assert.equal(secondPage.hasMoreTags, false);
+    assert.equal(secondPage.history.length, 3);
+    assert.deepEqual(await tagHistory(otherShop), { history: [{
+      id: "row-00", sku: variant.sku, stockistName: null, redeemed: 1, url: null,
+    }], hasMoreTags: false });
+    const original = secondPage.history.find(row => row.id === issueId);
+    assert.equal(original?.url, tag.url);
+
+    await db.prepare("UPDATE GarmentTag SET stockistName = ? WHERE id = ?").bind('Galerie «Été» / Paris', issueId).run();
+    const renamed = await download({ claimUrl: original!.url! });
+    assert.equal(renamed.headers.get("content-disposition"),
+      `attachment; filename="test-jacket-galerie-ete-paris.png"; filename*=UTF-8''test-jacket-galerie-%C3%A9t%C3%A9-paris.png`);
+
+    await db.prepare("UPDATE GarmentTag SET stockistName = NULL WHERE id = ?").bind(issueId).run();
+    const unassigned = await download({ claimUrl: original!.url! });
+    assert.equal(unassigned.headers.get("content-disposition"), 'attachment; filename="test-jacket-unassigned-stockist.png"');
   });
 
   await t.test("uninstall retries preserve a newer installation and other shops", async () => {

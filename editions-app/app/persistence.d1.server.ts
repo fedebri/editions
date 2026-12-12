@@ -59,8 +59,9 @@ export async function deleteShopSessions(shop: string, triggeredAt: number): Pro
   await db.prepare("DELETE FROM Session WHERE shop = ? AND storedAt <= ?").bind(shop, triggeredAt).run();
 }
 
-export function shopForTag(digest: string) {
-  return db.prepare("SELECT shop FROM GarmentTag WHERE codeHash = ?").bind(digest).first<string>("shop");
+export function tagByCodeHash(digest: string) {
+  return db.prepare("SELECT shop, sku, stockistName FROM GarmentTag WHERE codeHash = ?").bind(digest)
+    .first<{ shop: string; sku: string; stockistName: string | null }>();
 }
 
 export async function findTag(shop: string, key: { id: string } | { codeHash: string }) {
@@ -106,6 +107,17 @@ export async function tagCounts(shop: string) {
     FROM GarmentTag t LEFT JOIN Claim c ON c.tagId = t.id WHERE t.shop = ?
   `).bind(shop).first<{ generated: number; redeemed: number; unassigned: number }>();
   return counts!;
+}
+
+export async function garmentTags(shop: string, page: number) {
+  const { results } = await db.prepare(`
+    SELECT t.id, t.codeHash, t.sku, t.stockistName, c.id IS NOT NULL AS redeemed
+    FROM GarmentTag t LEFT JOIN Claim c ON c.tagId = t.id
+    WHERE t.shop = ? ORDER BY t.rowid DESC LIMIT 21 OFFSET ?
+  `).bind(shop, page * 20).all<{
+    id: string; codeHash: string; sku: string; stockistName: string | null; redeemed: 0 | 1;
+  }>();
+  return { tags: results.slice(0, 20), hasMoreTags: results.length > 20 };
 }
 
 export async function claimTag({ shop, customerId }: Buyer, tagId: string): Promise<string> {

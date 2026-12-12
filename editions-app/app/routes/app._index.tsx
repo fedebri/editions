@@ -5,11 +5,12 @@ import { data, Link, useFetcher, useLoaderData, useRouteLoaderData, type ActionF
 import * as v from "valibot";
 import { stockistIdSchema, tagCatalogSelection, variantIdSchema } from "../catalog.server";
 import { ClaimError } from "../claim-data.server";
-import { issueTag } from "../editions.server";
-import { mailingQueue, markMailingDone } from "../persistence.d1.server";
+import { issueTag, tagUrl } from "../editions.server";
+import { garmentTags, mailingQueue, markMailingDone } from "../persistence.d1.server";
 import { authenticateStaff } from "../shopify.server";
 import type { loader as appLoader } from "./app";
 import { skuSelection } from "../sku-selection";
+import { codeHash, printCode } from "../tag-tickets.server";
 import { formattedAddress } from "../../shared/collection";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -20,11 +21,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { session } = await authenticateStaff(request);
   const params = new URL(request.url).searchParams;
   const index = Number(params.get("page") || "0");
-  if (!Number.isInteger(index) || index < 0 || index > 1000000) throw new Response(null, { status: 400 });
+  const tagPage = Number(params.get("tags") || "0");
+  if ([index, tagPage].some(page => !Number.isInteger(page) || page < 0 || page > 1000000)) {
+    throw new Response(null, { status: 400 });
+  }
   const archive = params.get("mailing") === "archive";
 
-  const queue = await mailingQueue(session.shop, index, archive);
-  return data({ issueId: randomUUID(), index, archive, ...queue }, { headers: privateHeaders });
+  const [queue, { tags, hasMoreTags }] = await Promise.all([
+    mailingQueue(session.shop, index, archive),
+    garmentTags(session.shop, tagPage),
+  ]);
+  const history = tags.map(({ codeHash: digest, ...tag }) => {
+    const code = printCode(session.shop, tag.id);
+    return { ...tag, url: codeHash(code) === digest ? tagUrl(code) : null };
+  });
+  return data({ issueId: randomUUID(), index, archive, ...queue, tagPage, history, hasMoreTags }, { headers: privateHeaders });
 }
 
 type AdminResult =
@@ -63,16 +74,27 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+function TagActions({ url }: { url: string }) {
+  return <s-stack direction="inline" gap="base" alignItems="center">
+    <form method="post" action="/qr-download" target="_blank" rel="noopener noreferrer">
+      <input type="hidden" name="claimUrl" value={url} />
+      <button type="submit">Download QR</button>
+    </form>
+    <a target="_blank" rel="noreferrer" href={url}>Open claim page</a>
+  </s-stack>;
+}
+
 export default function EditionsAdmin() {
   const { counts, stockists, stockistError } = useRouteLoaderData<typeof appLoader>("routes/app")!;
-  const { issueId, items, hasNext, index, archive } = useLoaderData<typeof loader>();
+  const { issueId, items, hasNext, index, archive, history, hasMoreTags, tagPage } = useLoaderData<typeof loader>();
   const issuer = useFetcher<typeof action>();
   const mailing = useFetcher<typeof action>();
   const shopify = useAppBridge();
   const [selected, setSelected] = useState<{ productId: string; id: string; label: string }>();
   const [pickerError, setPickerError] = useState("");
   const tag = issuer.data && "tag" in issuer.data ? issuer.data.tag : undefined;
-  const pageLink = (page: number) => `?mailing=${archive ? "archive" : "pending"}&page=${page}`;
+  const pageLink = (page: number, tags = tagPage, view = archive ? "archive" : "pending") =>
+    `?mailing=${view}&page=${page}&tags=${tags}`;
 
   async function chooseVariant() {
     setPickerError("");
@@ -101,8 +123,7 @@ export default function EditionsAdmin() {
         <s-text>Redeemed <strong>{counts.redeemed}</strong></s-text>
       </s-stack>
       {counts.unassigned > 0 && <p>Tags without an assigned stockist: {counts.unassigned}</p>}
-    </s-section>
-    <s-section heading="Issue a Blue Study tag">
+      <h3>Issue a Blue Study tag</h3>
       <issuer.Form method="post">
         <s-stack gap="base">
           <input type="hidden" name="issueId" value={issueId} />
@@ -130,21 +151,24 @@ export default function EditionsAdmin() {
       {tag && <div>
         <p>{tag.sku} · {tag.stockist}</p>
         <img src={tag.image} width="240" height="240" alt={`Blue Study claim QR for ${tag.sku}`} />
-        <s-stack direction="inline" gap="base" alignItems="center">
-          <form method="post" action="/qr-download" target="_blank" rel="noopener noreferrer">
-            <input type="hidden" name="image" value={tag.image} />
-            <input type="hidden" name="proof" value={tag.proof} />
-            <button type="submit">Download QR</button>
-          </form>
-          <a target="_blank" rel="noreferrer" href={tag.url}>Open claim page</a>
-        </s-stack>
+        <TagActions url={tag.url} />
       </div>}
+      <h3>Issued tags</h3>
+      {history.length === 0 && <p>No garment tags on this page.</p>}
+      {history.map(tag => <article key={tag.id}>
+        <h4>{tag.sku} · {tag.stockistName ?? "Unassigned stockist"}</h4>
+        <p>Tag {tag.id.slice(0, 8)} · {tag.redeemed ? "Redeemed" : "Unredeemed"}</p>
+        {tag.url ? <TagActions url={tag.url} /> : <p>The QR for this tag cannot be regenerated.</p>}
+      </article>)}
+      {tagPage > 0 && <Link to={pageLink(index, tagPage - 1)}>Previous tags</Link>}
+      {tagPage > 0 && hasMoreTags && " · "}
+      {hasMoreTags && <Link to={pageLink(index, tagPage + 1)}>More tags</Link>}
     </s-section>
     <s-section heading={archive ? "Mailing archive" : "Mailing requests"}>
       <nav aria-label="Mailing views">
-        <Link to="?mailing=pending" aria-current={archive ? undefined : "page"}>Pending requests</Link>
+        <Link to={pageLink(0, tagPage, "pending")} aria-current={archive ? undefined : "page"}>Pending requests</Link>
         {" · "}
-        <Link to="?mailing=archive" aria-current={archive ? "page" : undefined}>Mailing archive</Link>
+        <Link to={pageLink(0, tagPage, "archive")} aria-current={archive ? "page" : undefined}>Mailing archive</Link>
       </nav>
       {mailing.data && ("error" in mailing.data
         ? <p role="alert">{mailing.data.error}</p>

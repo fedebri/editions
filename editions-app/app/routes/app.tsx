@@ -29,7 +29,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 }) => {
   if (formData?.get("intent") === "complete-mailing") return false;
   const paging = !formMethod && currentUrl.pathname === nextUrl.pathname &&
-    currentUrl.search !== nextUrl.search && [...nextUrl.searchParams.keys()].every(key => key === "mailing" || key === "page");
+    currentUrl.search !== nextUrl.search && [...nextUrl.searchParams.keys()].every(key => ["mailing", "page", "tags"].includes(key));
   return paging ? false : defaultShouldRevalidate;
 };
 
